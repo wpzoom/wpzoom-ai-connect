@@ -237,7 +237,7 @@ class WPZOOM_AI_Deactivation {
 		}
 		$data = self::payload( wp_unslash( $_POST ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- payload() keeps known fields only and sanitizes each.
 		if ( '' === $data['choices'] ) {
-			wp_send_json_error( array( 'message' => 'No reason chosen.' ), 400 );
+			wp_send_json_error( array( 'message' => __( 'Please choose a reason.', 'wpzoom-ai-connect' ) ), 400 );
 		}
 		$sent = self::send( $data );
 		update_user_meta( get_current_user_id(), self::USER_META, time() );
@@ -268,11 +268,11 @@ class WPZOOM_AI_Deactivation {
 		}
 		$data = self::feedback_payload( wp_unslash( $_POST ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- feedback_payload() sanitizes the two fields it reads.
 		if ( '' === $data['message'] ) {
-			wp_send_json_error( array( 'message' => 'Empty message.' ), 400 );
+			wp_send_json_error( array( 'message' => __( 'Please write a message first.', 'wpzoom-ai-connect' ) ), 400 );
 		}
 		$key = 'wpzoom_ai_feedback_' . get_current_user_id();
 		if ( get_transient( $key ) ) {
-			wp_send_json_error( array( 'message' => 'Too soon.' ), 429 );
+			wp_send_json_error( array( 'message' => __( 'You just sent one. Please wait a minute before sending another.', 'wpzoom-ai-connect' ) ), 429 );
 		}
 		$sent = self::send( $data );
 		if ( $sent ) {
