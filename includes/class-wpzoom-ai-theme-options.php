@@ -13,9 +13,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Reads and writes the options of the older WPZOOM Theme Options panel.
+ */
 class WPZOOM_AI_Theme_Options {
 
-	/** Plain text from the definition's HTML labels and descriptions. */
+	/**
+	 * Plain text from the definition's HTML labels and descriptions.
+	 *
+	 * @param mixed $value The definition text, possibly HTML.
+	 */
 	private static function plain( $value ): string {
 		$value = preg_replace( '#<br\s*/?>|</(p|li|div)>#i', ' ', (string) $value );
 		return trim( html_entity_decode( wp_strip_all_tags( $value ), ENT_QUOTES, 'UTF-8' ) );
@@ -28,11 +35,14 @@ class WPZOOM_AI_Theme_Options {
 	/** Options that hold code (header/footer scripts, ad codes, custom CSS): never listed or written. */
 	const CODE_ID = '/(^|_)(code|codes|css|js|script|scripts)$|_code_|^ad_|custom_css/';
 
+	/**
+	 * Whether the active theme has the WPZOOM Theme Options panel.
+	 */
 	public static function available(): bool {
 		return class_exists( 'option' ) && method_exists( 'option', 'getOptionsArray' );
 	}
 
-	/** id => option definition with tab and section added. */
+	/** Maps each option id to its definition, with the tab and section added. */
 	private static function definitions(): array {
 		static $defs = null;
 		if ( null !== $defs ) {
@@ -42,7 +52,13 @@ class WPZOOM_AI_Theme_Options {
 		if ( ! self::available() ) {
 			return $defs;
 		}
-		set_error_handler( static function () { return true; }, E_WARNING | E_NOTICE | E_DEPRECATED ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler
+		// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler
+		set_error_handler(
+			static function () {
+				return true;
+			},
+			E_WARNING | E_NOTICE | E_DEPRECATED
+		);
 		try {
 			$all = (array) option::getOptionsArray();
 		} catch ( Throwable $e ) {
@@ -89,6 +105,11 @@ class WPZOOM_AI_Theme_Options {
 		return $defs;
 	}
 
+	/**
+	 * The simple kind of an option (text, toggle, color, page...) from the panel's own control type.
+	 *
+	 * @param string $type The panel's control type.
+	 */
 	private static function kind( string $type ): string {
 		$map = array(
 			'select-page'           => 'page',
@@ -104,35 +125,52 @@ class WPZOOM_AI_Theme_Options {
 		return $map[ $type ] ?? $type;
 	}
 
+	/**
+	 * The allowed values of an option, as value and label pairs.
+	 *
+	 * @param array $def The option definition.
+	 */
 	private static function choices( array $def ): array {
 		$out     = array();
 		$options = (array) ( $def['options'] ?? array() );
 		if ( 'select-layout' === $def['type'] ) {
 			foreach ( $options as $value => $label ) {
-				$out[] = array( 'value' => (string) $value, 'label' => self::plain( $label ) );
+				$out[] = array(
+					'value' => (string) $value,
+					'label' => self::plain( $label ),
+				);
 			}
 			return $out;
 		}
 		foreach ( $options as $key => $label ) {
 			// The framework's select saves the label itself; associative arrays are rare but keyed by value.
-			$out[] = array( 'value' => is_string( $key ) ? $key : (string) $label, 'label' => self::plain( $label ) );
+			$out[] = array(
+				'value' => is_string( $key ) ? $key : (string) $label,
+				'label' => self::plain( $label ),
+			);
 		}
 		return $out;
 	}
 
+	/**
+	 * One option as the abilities show it: id, label, kind, current value and choices.
+	 *
+	 * @param string $id The option id.
+	 * @param array  $def The option definition.
+	 */
 	private static function describe( string $id, array $def ): array {
 		$kind  = self::kind( (string) $def['type'] );
 		$value = option::get( $id );
 		$out   = array(
-			'id'          => $id,
-			'label'       => self::plain( $def['name'] ?? $id ),
-			'tab'         => $def['_tab'],
-			'section'     => $def['_section'],
-			'type'        => $kind,
-			'value'       => 'checkbox' === $kind ? ( 'on' === $value || true === $value || '1' === $value ) : $value,
-			'default'     => 'checkbox' === $kind ? ( 'on' === ( $def['std'] ?? '' ) ) : ( $def['std'] ?? '' ),
+			'id'      => $id,
+			'label'   => self::plain( $def['name'] ?? $id ),
+			'tab'     => $def['_tab'],
+			'section' => $def['_section'],
+			'type'    => $kind,
+			'value'   => 'checkbox' === $kind ? ( 'on' === $value || true === $value || '1' === $value ) : $value,
+			'default' => 'checkbox' === $kind ? ( 'on' === ( $def['std'] ?? '' ) ) : ( $def['std'] ?? '' ),
 		);
-		$desc = preg_replace( '/\s+/', ' ', self::plain( $def['desc'] ?? '' ) );
+		$desc  = preg_replace( '/\s+/', ' ', self::plain( $def['desc'] ?? '' ) );
 		if ( '' !== $desc ) {
 			$out['description'] = mb_substr( $desc, 0, 300 );
 		}
@@ -143,12 +181,19 @@ class WPZOOM_AI_Theme_Options {
 			$out['value_label'] = get_the_title( (int) $value );
 		}
 		if ( 'category' === $kind && $value ) {
-			$term = get_term( (int) $value );
+			$term               = get_term( (int) $value );
 			$out['value_label'] = $term && ! is_wp_error( $term ) ? $term->name : '';
 		}
 		return $out;
 	}
 
+	/**
+	 * Ability wpzoom/list-theme-options: the options of the panel, filtered by tab, section or search text.
+	 *
+	 * @param array $in The ability input.
+	 *
+	 * @return array|WP_Error The options, or an error.
+	 */
 	public static function all( array $in = array() ) {
 		if ( ! self::available() ) {
 			return new WP_Error( 'wpzoom_no_theme_options', __( 'The active theme has no WPZOOM Theme Options panel. Use wpzoom/list-theme-settings for its Customizer settings.', 'wpzoom-ai-connect' ) );
@@ -178,7 +223,12 @@ class WPZOOM_AI_Theme_Options {
 		);
 	}
 
-	/** Checks and normalises one value for the option's type. */
+	/**
+	 * Checks and normalises one value for the option's type.
+	 *
+	 * @param array $def The option definition.
+	 * @param mixed $value The value to check.
+	 */
 	private static function coerce( array $def, $value ) {
 		$kind = self::kind( (string) $def['type'] );
 		switch ( $kind ) {
@@ -228,6 +278,13 @@ class WPZOOM_AI_Theme_Options {
 		}
 	}
 
+	/**
+	 * Ability wpzoom/update-theme-options: validates and saves several options in one call.
+	 *
+	 * @param array $in The ability input.
+	 *
+	 * @return array|WP_Error What was saved, or an error.
+	 */
 	public static function update( array $in ) {
 		if ( ! self::available() ) {
 			return new WP_Error( 'wpzoom_no_theme_options', __( 'The active theme has no WPZOOM Theme Options panel.', 'wpzoom-ai-connect' ) );
@@ -242,7 +299,12 @@ class WPZOOM_AI_Theme_Options {
 		foreach ( $settings as $id => $value ) {
 			$id = (string) $id;
 			if ( ! isset( $defs[ $id ] ) ) {
-				$close    = array_filter( array_keys( $defs ), static function ( $known ) use ( $id ) { return levenshtein( $known, $id ) <= 3 || false !== strpos( $known, $id ); } );
+				$close    = array_filter(
+					array_keys( $defs ),
+					static function ( $known ) use ( $id ) {
+						return levenshtein( $known, $id ) <= 3 || false !== strpos( $known, $id );
+					}
+				);
 				$errors[] = $close
 					/* translators: 1: option ID, 2: similar option IDs, comma-separated */
 					? sprintf( __( '%1$s: unknown option (did you mean %2$s?)', 'wpzoom-ai-connect' ), $id, implode( ', ', array_slice( $close, 0, 3 ) ) )
@@ -257,7 +319,12 @@ class WPZOOM_AI_Theme_Options {
 			}
 			$old = option::get( $id );
 			option::set( $id, $new );
-			$changed[] = array( 'id' => $id, 'label' => self::plain( $defs[ $id ]['name'] ?? $id ), 'from' => $old, 'to' => $new );
+			$changed[] = array(
+				'id'    => $id,
+				'label' => self::plain( $defs[ $id ]['name'] ?? $id ),
+				'from'  => $old,
+				'to'    => $new,
+			);
 		}
 		if ( ! $changed ) {
 			return new WP_Error( 'wpzoom_option_value', implode( ' ', $errors ) );

@@ -9,13 +9,19 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * The site overview an AI reads first.
+ */
 class WPZOOM_AI_Site {
 
 	/**
+	 * Ability wpzoom/site-overview: the site title, theme, WPZOOM plugins and content counts.
+	 *
 	 * @param mixed $input Unused.
-	 * @return array
+	 *
+	 * @return array The overview.
 	 */
-	public static function overview( $input = null ): array {
+	public static function overview( $input = null ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Ability callbacks receive the input; this one needs none.
 		$theme  = wp_get_theme();
 		$parent = $theme->parent();
 		$author = (string) $theme->get( 'Author' );
@@ -67,9 +73,9 @@ class WPZOOM_AI_Site {
 				}
 				$design[] = $entry;
 			}
-			$all                            = WPZOOM_AI_Theme_Settings::all( array( 'include_values' => false ) );
-			$overview['design']             = $design;
-			$overview['theme_settings']     = array(
+			$all                        = WPZOOM_AI_Theme_Settings::all( array( 'include_values' => false ) );
+			$overview['design']         = $design;
+			$overview['theme_settings'] = array(
 				'total'    => $all['total'],
 				'sections' => $all['available_sections'],
 				'how'      => $block_theme
@@ -100,7 +106,7 @@ class WPZOOM_AI_Site {
 			'wpzoom/diagnose'              => __( 'The checks a support engineer runs first, each with a fix.', 'wpzoom-ai-connect' ),
 		);
 		if ( class_exists( 'WPZOOM_AI_Theme_Options' ) && WPZOOM_AI_Theme_Options::available() ) {
-			$overview['theme_options'] = array(
+			$overview['theme_options']                            = array(
 				'where' => 'WPZOOM → Theme Options',
 				'how'   => __( 'Call wpzoom/list-theme-options for the homepage, banner and feed options this theme keeps outside the Customizer, then wpzoom/update-theme-options.', 'wpzoom-ai-connect' ),
 			);
@@ -152,7 +158,7 @@ class WPZOOM_AI_Site {
 			if ( WPZOOM_AI_Scope::is_connector_request() && WPZOOM_AI_Post_Types::NONE === WPZOOM_AI_Post_Types::mode( $type->name ) ) {
 				continue; // The site owner keeps this type away from the connection.
 			}
-			$count = wp_count_posts( $type->name );
+			$count                 = wp_count_posts( $type->name );
 			$counts[ $type->name ] = array(
 				'label'     => $type->labels->name,
 				'published' => (int) ( $count->publish ?? 0 ),

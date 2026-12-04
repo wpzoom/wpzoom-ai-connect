@@ -15,6 +15,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Reads and writes the title, description, focus keyword and noindex fields of Yoast SEO or Rank Math.
+ */
 class WPZOOM_AI_SEO {
 
 	/** Lengths search results show before cutting; longer values are saved, with a warning. */
@@ -25,10 +28,18 @@ class WPZOOM_AI_SEO {
 	const FIELDS = array( 'title', 'description', 'focus_keyword', 'noindex' );
 
 	/** Yoast's WPSEO_Meta keys, without the _yoast_wpseo_ prefix. */
-	const YOAST_KEYS = array( 'title' => 'title', 'description' => 'metadesc', 'focus_keyword' => 'focuskw' );
+	const YOAST_KEYS = array(
+		'title'         => 'title',
+		'description'   => 'metadesc',
+		'focus_keyword' => 'focuskw',
+	);
 
 	/** Rank Math's post meta keys. */
-	const RANK_MATH_KEYS = array( 'title' => 'rank_math_title', 'description' => 'rank_math_description', 'focus_keyword' => 'rank_math_focus_keyword' );
+	const RANK_MATH_KEYS = array(
+		'title'         => 'rank_math_title',
+		'description'   => 'rank_math_description',
+		'focus_keyword' => 'rank_math_focus_keyword',
+	);
 
 	/** The active SEO plugin: yoast, rank_math or none. */
 	public static function plugin(): string {
@@ -41,7 +52,11 @@ class WPZOOM_AI_SEO {
 		return 'none';
 	}
 
-	/** The post, or an error when it does not exist or the user may not edit it. */
+	/**
+	 * The post, or an error when it does not exist or the user may not edit it.
+	 *
+	 * @param int|string $post_id The post ID.
+	 */
 	private static function post( $post_id ) {
 		$post = get_post( (int) $post_id );
 		if ( ! $post || in_array( $post->post_status, array( 'trash', 'auto-draft' ), true ) || 'revision' === $post->post_type ) {
@@ -54,8 +69,10 @@ class WPZOOM_AI_SEO {
 	}
 
 	/**
-	 * sanitize_text_field() without its removal of "%" followed by two hex digits, which would cut template variables
-	 * such as Rank Math's %category% or %date% apart.
+	 * Cleans text like sanitize_text_field(), but keeps "%" followed by two hex digits, which would cut template
+	 * variables such as Rank Math's %category% or %date% apart.
+	 *
+	 * @param mixed $value The text to clean.
 	 */
 	private static function text( $value ): string {
 		$guard = "\u{E000}";
@@ -63,17 +80,32 @@ class WPZOOM_AI_SEO {
 		return str_replace( $guard, '%', sanitize_text_field( $value ) );
 	}
 
-	/** Rendered text: tags removed and entities decoded, the way a search result shows it. */
+	/**
+	 * Rendered text: tags removed and entities decoded, the way a search result shows it.
+	 *
+	 * @param string $html The HTML.
+	 */
 	private static function shown( string $html ): string {
 		return self::text( html_entity_decode( wp_strip_all_tags( $html ), ENT_QUOTES, 'UTF-8' ) );
 	}
 
+	/**
+	 * The length of a string in characters.
+	 *
+	 * @param string $value The text.
+	 */
 	private static function length( string $value ): int {
 		return function_exists( 'mb_strlen' ) ? mb_strlen( $value, 'UTF-8' ) : strlen( $value );
 	}
 
 	/* ---------- reading ---------- */
 
+	/**
+	 * A Yoast SEO field of a post, through Yoast's own reader when available.
+	 *
+	 * @param WP_Post $post The post.
+	 * @param string  $key The Yoast field key.
+	 */
 	private static function yoast_value( WP_Post $post, string $key ): string {
 		if ( class_exists( 'WPSEO_Meta' ) && method_exists( 'WPSEO_Meta', 'get_value' ) ) {
 			return (string) WPSEO_Meta::get_value( $key, $post->ID );
@@ -81,19 +113,32 @@ class WPZOOM_AI_SEO {
 		return (string) get_post_meta( $post->ID, '_yoast_wpseo_' . $key, true );
 	}
 
-	/** Rank Math's focus keywords: a comma-separated list whose first item is the focus keyword. */
+	/**
+	 * Rank Math's focus keywords: a comma-separated list whose first item is the focus keyword.
+	 *
+	 * @param WP_Post $post The post.
+	 */
 	private static function rank_math_keywords( WP_Post $post ): array {
 		$raw = (string) get_post_meta( $post->ID, self::RANK_MATH_KEYS['focus_keyword'], true );
 		return array_values( array_filter( array_map( 'trim', explode( ',', $raw ) ), 'strlen' ) );
 	}
 
-	/** Rank Math's robots list for the post (empty when it follows the site default). */
+	/**
+	 * Rank Math's robots list for the post (empty when it follows the site default).
+	 *
+	 * @param WP_Post $post The post.
+	 */
 	private static function rank_math_robots( WP_Post $post ): array {
 		$robots = get_post_meta( $post->ID, 'rank_math_robots', true );
 		return is_array( $robots ) ? array_values( array_filter( array_map( 'strval', $robots ) ) ) : array();
 	}
 
-	/** A Rank Math setting, or $default_value when it is not set or the helper is missing. */
+	/**
+	 * A Rank Math setting, or $default_value when it is not set or the helper is missing.
+	 *
+	 * @param string $key The setting key.
+	 * @param mixed  $default_value The value to return when the setting is not set.
+	 */
 	private static function rank_math_setting( string $key, $default_value = null ) {
 		if ( class_exists( '\RankMath\Helper' ) && method_exists( '\RankMath\Helper', 'get_settings' ) ) {
 			return \RankMath\Helper::get_settings( $key, $default_value );
@@ -113,7 +158,12 @@ class WPZOOM_AI_SEO {
 		}
 	}
 
-	/** Whether the site default for this post type hides it from search engines. */
+	/**
+	 * Whether the site default for this post type hides it from search engines.
+	 *
+	 * @param string  $plugin The SEO plugin: yoast or rankmath.
+	 * @param WP_Post $post The post.
+	 */
 	private static function default_noindex( string $plugin, WP_Post $post ): bool {
 		if ( 'yoast' === $plugin ) {
 			return class_exists( 'WPSEO_Options' ) && method_exists( 'WPSEO_Options', 'get' ) && (bool) WPSEO_Options::get( 'noindex-' . $post->post_type, false );
@@ -123,7 +173,12 @@ class WPZOOM_AI_SEO {
 		return is_array( $robots ) && in_array( 'noindex', $robots, true );
 	}
 
-	/** The four fields as stored, plus whether noindex follows the site default. */
+	/**
+	 * The four fields as stored, plus whether noindex follows the site default.
+	 *
+	 * @param string  $plugin The SEO plugin: yoast or rankmath.
+	 * @param WP_Post $post The post.
+	 */
 	private static function read( string $plugin, WP_Post $post ): array {
 		if ( 'yoast' === $plugin ) {
 			$robots   = self::yoast_value( $post, 'meta-robots-noindex' ); // "1" noindex, "2" index, "0" or "" the default.
@@ -151,7 +206,14 @@ class WPZOOM_AI_SEO {
 		return $values;
 	}
 
-	/** What a search result would show, with the plugin's variables filled in; null when the plugin cannot say. */
+	/**
+	 * What a search result would show, with the plugin's variables filled in; null when the plugin cannot say.
+	 *
+	 * @param string  $plugin The SEO plugin: yoast or rankmath.
+	 * @param WP_Post $post The post.
+	 * @param string  $field The field name.
+	 * @param string  $value The stored value, with the plugin variables.
+	 */
 	private static function render( string $plugin, WP_Post $post, string $field, string $value ): ?string {
 		try {
 			if ( 'yoast' === $plugin ) {
@@ -160,9 +222,12 @@ class WPZOOM_AI_SEO {
 				}
 				$option   = ( 'title' === $field ? 'title-' : 'metadesc-' ) . $post->post_type;
 				$template = '' !== $value ? $value : ( class_exists( 'WPSEO_Options' ) && method_exists( 'WPSEO_Options', 'get' ) ? (string) WPSEO_Options::get( $option, '' ) : '' );
-				return self::rendered( $template, static function ( $text ) use ( $post ) {
-					return wpseo_replace_vars( $text, $post );
-				} );
+				return self::rendered(
+					$template,
+					static function ( $text ) use ( $post ) {
+						return wpseo_replace_vars( $text, $post );
+					}
+				);
 			}
 			if ( ! class_exists( '\RankMath\Helper' ) || ! method_exists( '\RankMath\Helper', 'replace_vars' ) ) {
 				return null;
@@ -170,15 +235,23 @@ class WPZOOM_AI_SEO {
 			// Rank Math's own fallback title template when the post type has none.
 			$template = '' !== $value ? $value : (string) self::rank_math_setting( "titles.pt_{$post->post_type}_{$field}", 'title' === $field ? '%title% %sep% %sitename%' : '' );
 			self::rank_math_variables();
-			return self::rendered( $template, static function ( $text ) use ( $post ) {
-				return \RankMath\Helper::replace_vars( $text, $post );
-			} );
+			return self::rendered(
+				$template,
+				static function ( $text ) use ( $post ) {
+					return \RankMath\Helper::replace_vars( $text, $post );
+				}
+			);
 		} catch ( \Throwable $e ) {
-			return null; // a template helper that needs the front end: leave the rendered value out rather than guess
+			return null; // a template helper that needs the front end: leave the rendered value out rather than guess.
 		}
 	}
 
-	/** A template run through the plugin's replacer; null when there is no template or nothing comes out. */
+	/**
+	 * A template run through the plugin's replacer; null when there is no template or nothing comes out.
+	 *
+	 * @param string   $template The template with variables.
+	 * @param callable $replace Replaces the variables of a template.
+	 */
 	private static function rendered( string $template, callable $replace ): ?string {
 		if ( '' === $template ) {
 			return null;
@@ -187,7 +260,12 @@ class WPZOOM_AI_SEO {
 		return '' === $text ? null : $text;
 	}
 
-	/** The shape get() returns. */
+	/**
+	 * The shape get() returns.
+	 *
+	 * @param string  $plugin The SEO plugin: yoast or rankmath.
+	 * @param WP_Post $post The post.
+	 */
 	private static function describe( string $plugin, WP_Post $post ): array {
 		$values = self::read( $plugin, $post );
 		$out    = array(
@@ -234,15 +312,24 @@ class WPZOOM_AI_SEO {
 		return $out;
 	}
 
-	/** The noindex flag in plain words. */
-	private static function visibility( bool $noindex, bool $default ): string {
+	/**
+	 * The noindex flag in plain words.
+	 *
+	 * @param bool $noindex True to hide from search engines, false to show, null for the site default.
+	 * @param bool $site_default Whether the site default hides the type.
+	 */
+	private static function visibility( bool $noindex, bool $site_default ): string {
 		$text = $noindex ? __( 'This page is hidden from search engines (noindex).', 'wpzoom-ai-connect' ) : __( 'Search engines may show this page.', 'wpzoom-ai-connect' );
-		return $default ? $text . ' ' . __( 'This is the site default for this post type.', 'wpzoom-ai-connect' ) : $text;
+		return $site_default ? $text . ' ' . __( 'This is the site default for this post type.', 'wpzoom-ai-connect' ) : $text;
 	}
 
 	/* ---------- the abilities ---------- */
 
-	/** wpzoom/get-seo: the SEO fields of a post. Changes nothing. */
+	/**
+	 * Ability wpzoom/get-seo: the SEO fields of a post. Changes nothing.
+	 *
+	 * @param int|string $post_id The post ID.
+	 */
 	public static function get( $post_id ) {
 		$post = self::post( $post_id );
 		if ( is_wp_error( $post ) ) {
@@ -265,7 +352,11 @@ class WPZOOM_AI_SEO {
 		);
 	}
 
-	/** wpzoom/update-seo: sets the fields that were passed, and returns get()'s shape plus the previous values. */
+	/**
+	 * Ability wpzoom/update-seo: sets the fields that were passed, and returns get()'s shape plus the previous values.
+	 *
+	 * @param array $in The ability input.
+	 */
 	public static function update( array $in ) {
 		$post = self::post( $in['post_id'] ?? 0 );
 		if ( is_wp_error( $post ) ) {
@@ -310,6 +401,14 @@ class WPZOOM_AI_SEO {
 
 	/* ---------- writing ---------- */
 
+	/**
+	 * Saves one text field (title, description or focus keyword) for the active SEO plugin.
+	 *
+	 * @param string  $plugin The SEO plugin: yoast or rankmath.
+	 * @param WP_Post $post The post.
+	 * @param string  $field The field: title, description or focus keyword.
+	 * @param string  $value The text to save.
+	 */
 	private static function write_text( string $plugin, WP_Post $post, string $field, string $value ): void {
 		if ( 'yoast' === $plugin ) {
 			$key = self::YOAST_KEYS[ $field ];
@@ -319,15 +418,26 @@ class WPZOOM_AI_SEO {
 		if ( 'focus_keyword' === $field ) {
 			// Rank Math keeps several keywords; the first is the focus keyword. Replace that one and keep the rest.
 			$keywords = self::rank_math_keywords( $post );
-			$rest     = array_values( array_filter( array_slice( $keywords, 1 ), static function ( $k ) use ( $value ) {
-				return strtolower( $k ) !== strtolower( $value );
-			} ) );
+			$rest     = array_values(
+				array_filter(
+					array_slice( $keywords, 1 ),
+					static function ( $k ) use ( $value ) {
+						return strtolower( $k ) !== strtolower( $value );
+					}
+				)
+			);
 			$value    = implode( ',', '' === $value ? $rest : array_merge( array( $value ), $rest ) );
 		}
 		self::meta_write( $post, self::RANK_MATH_KEYS[ $field ], $value );
 	}
 
-	/** true: noindex; false: index; null: the site default. Rank Math's other robots values are left alone. */
+	/**
+	 * Sets noindex: true hides the post, false shows it, null follows the site default. Rank Math's other robots values are left alone.
+	 *
+	 * @param string    $plugin The SEO plugin: yoast or rankmath.
+	 * @param WP_Post   $post The post.
+	 * @param bool|null $noindex True to hide from search engines, false to show, null for the site default.
+	 */
 	private static function write_noindex( string $plugin, WP_Post $post, ?bool $noindex ): void {
 		if ( 'yoast' === $plugin ) {
 			self::yoast_write( $post, 'meta-robots-noindex', null === $noindex ? '' : ( $noindex ? '1' : '2' ) );
@@ -344,7 +454,13 @@ class WPZOOM_AI_SEO {
 		}
 	}
 
-	/** A Yoast field through WPSEO_Meta when it exists (Yoast's own sanitizing); an empty value deletes it. */
+	/**
+	 * A Yoast field through WPSEO_Meta when it exists (Yoast's own sanitizing); an empty value deletes it.
+	 *
+	 * @param WP_Post $post The post.
+	 * @param string  $key The Yoast field key.
+	 * @param string  $value The value to save.
+	 */
 	private static function yoast_write( WP_Post $post, string $key, string $value ): void {
 		if ( class_exists( 'WPSEO_Meta' ) ) {
 			if ( '' === $value && method_exists( 'WPSEO_Meta', 'delete' ) ) {
@@ -359,6 +475,13 @@ class WPZOOM_AI_SEO {
 		self::meta_write( $post, '_yoast_wpseo_' . $key, $value );
 	}
 
+	/**
+	 * Saves a post meta value, or deletes it when the value is empty.
+	 *
+	 * @param WP_Post $post The post.
+	 * @param string  $key The meta key.
+	 * @param string  $value The value; empty deletes the meta.
+	 */
 	private static function meta_write( WP_Post $post, string $key, string $value ): void {
 		if ( '' === $value ) {
 			delete_post_meta( $post->ID, $key );
