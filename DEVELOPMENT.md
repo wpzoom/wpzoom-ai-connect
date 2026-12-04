@@ -184,6 +184,24 @@ checked against the stored theme mod or option and, for colors, against the fron
 - `includes/abilities-site.php`: registers the Additional CSS, Theme Options, recipe, available-updates, cache, Elementor, custom post type list, SEO, site title/tagline and accessibility check abilities.
 - `includes/run-input.php`: abilities routed as DELETE (destructive and idempotent) take their input from a JSON body too, because PHP cannot carry bracketed setting ids in a query string; the connector sends both.
 - `readme.txt`: wordpress.org readme.
+- `phpcs.xml.dist`: the coding-standards ruleset (see Coding standards).
+
+## Coding standards
+
+`phpcs.xml.dist` runs the WordPress coding standard (core, docs and extra rules), PHP 7.4+ compatibility and this
+plugin's text domain. It needs [PHP_CodeSniffer](https://github.com/PHPCSStandards/PHP_CodeSniffer) with
+[WordPress-Coding-Standards](https://github.com/WordPress/WordPress-Coding-Standards) and
+[PHPCompatibilityWP](https://github.com/PHPCompatibility/PHPCompatibilityWP) installed (for example through Composer
+globally). From the plugin folder:
+
+```bash
+phpcs            # report
+phpcbf           # fix what can be fixed automatically
+```
+
+The admin screen (`includes/class-wpzoom-ai-admin.php`) is one long HTML template; the ruleset leaves its inline PHP
+layout alone, because reflowing it changes the markup it prints. Keep `phpcs:ignore` comments for deliberate
+exceptions, with a reason after `--`.
 
 ## Releases
 
