@@ -12,6 +12,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Adds the plugin, WordPress and PHP versions to REST responses made through the connection.
+ *
+ * @param mixed $response The REST response.
+ *
+ * @return mixed The response, unchanged except for the header.
+ */
 function wpzoom_ai_connect_version_header( $response ) {
 	if ( $response instanceof WP_REST_Response && WPZOOM_AI_Cache::from_ai_connect() ) {
 		$response->header( 'X-WPZOOM-AI-Connect', sprintf( 'version=%s; wp=%s; php=%s', WPZOOM_AI_CONNECT_VERSION, get_bloginfo( 'version' ), PHP_VERSION ) );
@@ -32,6 +39,7 @@ const WPZOOM_AI_CONNECT_ACCOUNTS_META = 'wpzoom_ai_connect_accounts';
  * @param mixed           $response Result to send.
  * @param WP_REST_Server  $server   Server instance.
  * @param WP_REST_Request $request  Request used to generate the response.
+ *
  * @return mixed
  */
 function wpzoom_ai_connect_note_account( $response, $server, $request ) {
@@ -58,7 +66,12 @@ function wpzoom_ai_connect_note_account( $response, $server, $request ) {
 }
 add_filter( 'rest_post_dispatch', 'wpzoom_ai_connect_note_account', 20, 3 );
 
-/** The WPZOOM account email a connection belongs to, or '' when the connector has not said yet. */
+/**
+ * The WPZOOM account email a connection belongs to, or '' when the connector has not said yet.
+ *
+ * @param int    $user_id The user ID.
+ * @param string $uuid The Application Password UUID.
+ */
 function wpzoom_ai_connect_account_of( int $user_id, string $uuid ): string {
 	$accounts = get_user_meta( $user_id, WPZOOM_AI_CONNECT_ACCOUNTS_META, true );
 	return is_array( $accounts ) && isset( $accounts[ $uuid ] ) ? (string) $accounts[ $uuid ] : '';

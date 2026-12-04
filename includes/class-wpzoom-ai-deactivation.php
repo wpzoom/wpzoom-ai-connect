@@ -19,6 +19,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * The short feedback form shown when the plugin is deactivated from the Plugins screen.
+ */
 class WPZOOM_AI_Deactivation {
 
 	const ENDPOINT = 'https://ai.wpzoom.com/simple-plugin-feedback-endpoint.php';
@@ -28,6 +31,9 @@ class WPZOOM_AI_Deactivation {
 	/** When this user last sent the survey; they aren't asked again for 30 days. */
 	const USER_META = 'wpzoom_ai_connect_feedback_sent';
 
+	/**
+	 * Hooks the feedback form on the Plugins screen.
+	 */
 	public static function init(): void {
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue' ) );
 		// admin_footer, not admin_footer-plugins.php: that one runs after the footer scripts, so the script would not find the survey.
@@ -49,7 +55,11 @@ class WPZOOM_AI_Deactivation {
 		);
 	}
 
-	/** The payload field of each reason's text box. */
+	/**
+	 * The payload field of each reason's text box.
+	 *
+	 * @param string $slug The reason's slug.
+	 */
 	private static function text_field( string $slug ): string {
 		$fields = array(
 			'couldnt-connect'   => 'text_couldnt_connect',
@@ -61,6 +71,9 @@ class WPZOOM_AI_Deactivation {
 		return $fields[ $slug ] ?? '';
 	}
 
+	/**
+	 * Whether to show the form: not on the network screen, and only once per user.
+	 */
 	private static function wanted(): bool {
 		if ( is_network_admin() || ! current_user_can( 'activate_plugins' ) ) {
 			return false;
@@ -69,6 +82,11 @@ class WPZOOM_AI_Deactivation {
 		return ! $sent || time() - $sent > 30 * DAY_IN_SECONDS;
 	}
 
+	/**
+	 * Loads the form's styles and script on the Plugins screen.
+	 *
+	 * @param string $hook The admin page hook suffix.
+	 */
 	public static function enqueue( string $hook ): void {
 		if ( 'plugins.php' !== $hook || ! self::wanted() ) {
 			return;
@@ -192,7 +210,11 @@ class WPZOOM_AI_Deactivation {
 		return 'not_connected';
 	}
 
-	/** What "Submit & Deactivate" sends. Kept separate so it can be checked without sending. */
+	/**
+	 * What "Submit & Deactivate" sends. Kept separate so it can be checked without sending.
+	 *
+	 * @param array $input The submitted form.
+	 */
 	public static function payload( array $input ): array {
 		$reasons = array_keys( self::reasons() );
 		$chosen  = array_values( array_intersect( $reasons, array_map( 'sanitize_key', (array) ( $input['reasons'] ?? array() ) ) ) );
@@ -244,7 +266,11 @@ class WPZOOM_AI_Deactivation {
 		wp_send_json_success( array( 'sent' => $sent ) );
 	}
 
-	/** What the "Share feedback" form sends: anonymous unless they agree to a reply. */
+	/**
+	 * What the "Share feedback" form sends: anonymous unless they agree to a reply.
+	 *
+	 * @param array $input The submitted form.
+	 */
 	public static function feedback_payload( array $input ): array {
 		$data = array(
 			'plugin'         => 'wpzoom-ai-connect',
@@ -284,6 +310,8 @@ class WPZOOM_AI_Deactivation {
 	/**
 	 * Posts to the collector. The user agent names only the plugin: WordPress's default one carries the site's
 	 * address, which the person did not agree to send.
+	 *
+	 * @param array $data The payload.
 	 */
 	private static function send( array $data ): bool {
 		/**

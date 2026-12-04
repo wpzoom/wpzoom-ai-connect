@@ -16,14 +16,23 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * The bridge to Inspiro Starter Sites: demos, the WPZOOM AI service, section insertion and page building.
+ */
 class WPZOOM_AI_Starter_Sites {
 
 	const JOB_BUILD  = 'build-page';
 
+	/**
+	 * Registers the background job that builds a page.
+	 */
 	public static function init(): void {
 		WPZOOM_AI_Jobs::register_handler( self::JOB_BUILD, array( __CLASS__, 'run_build' ) );
 	}
 
+	/**
+	 * Whether the Inspiro Starter Sites plugin is active, so demos can be listed and imported.
+	 */
 	public static function available(): bool {
 		return class_exists( 'Inspiro_Starter_Sites_Importer_Setup' ) && class_exists( '\Inspiro\Starter_Sites\InspiroStarterSitesImporter' );
 	}
@@ -49,10 +58,20 @@ class WPZOOM_AI_Starter_Sites {
 		);
 	}
 
+	/**
+	 * Whether Starter Sites' AI page builder classes are present.
+	 */
 	public static function ai_available(): bool {
 		return class_exists( '\Inspiro\Starter_Sites\Ai\AiPageBuilder' ) && class_exists( '\Inspiro\Starter_Sites\Ai\AiProxyClient' );
 	}
 
+	/**
+	 * The error returned when a feature needs the Inspiro Starter Sites plugin.
+	 *
+	 * @param string $what The feature that needs the plugin.
+	 *
+	 * @return WP_Error The error.
+	 */
 	private static function unavailable( string $what ) {
 		/* translators: %s: the feature that needs the Inspiro Starter Sites plugin, e.g. "Demo import". */
 		return new WP_Error( 'wpzoom_no_starter_sites', sprintf( __( '%s needs the Inspiro Starter Sites plugin (free on wordpress.org). Install and activate it, then try again.', 'wpzoom-ai-connect' ), $what ) );
@@ -69,7 +88,7 @@ class WPZOOM_AI_Starter_Sites {
 		return is_array( $files ) ? array_values( $files ) : array();
 	}
 
-	/** import_id => plugin slugs, from the importer's private map plus what every demo gets. */
+	/** Maps each demo id to its plugin slugs, from the importer's private map plus what every demo gets. */
 	private static function demo_plugins(): array {
 		$map = array();
 		try {
@@ -88,6 +107,11 @@ class WPZOOM_AI_Starter_Sites {
 		return self::available() ? count( self::free_demos() ) : 0;
 	}
 
+	/**
+	 * Ability wpzoom/list-demos: the demos the site can import, and the plugins each one needs.
+	 *
+	 * @return array|WP_Error The demos, or an error when Starter Sites is missing.
+	 */
 	public static function list_demos() {
 		if ( self::premium_importer() ) {
 			return self::premium_demos_error();
@@ -141,7 +165,11 @@ class WPZOOM_AI_Starter_Sites {
 		);
 	}
 
-	/** Plugin slug => basename of the installed plugin file, or '' when it is not installed. */
+	/**
+	 * Plugin slug => basename of the installed plugin file, or '' when it is not installed.
+	 *
+	 * @param string $slug The plugin slug.
+	 */
 	private static function plugin_file( string $slug ): string {
 		if ( ! function_exists( 'get_plugins' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
@@ -157,6 +185,8 @@ class WPZOOM_AI_Starter_Sites {
 	/**
 	 * The plugins a demo needs that are not active. This plugin never installs or activates plugins itself: the
 	 * site administrator does that from the dashboard.
+	 *
+	 * @param string $import_id The demo id.
 	 *
 	 * @return array<int, array{slug: string, installed: bool}>
 	 */
@@ -176,6 +206,11 @@ class WPZOOM_AI_Starter_Sites {
 
 	/* ---------- AI account on ai.wpzoom.com ---------- */
 
+	/**
+	 * A client for the WPZOOM AI service (Starter Sites' own).
+	 *
+	 * @return \Inspiro\Starter_Sites\Ai\AiProxyClient The client.
+	 */
 	private static function proxy() {
 		return new \Inspiro\Starter_Sites\Ai\AiProxyClient();
 	}
@@ -185,6 +220,11 @@ class WPZOOM_AI_Starter_Sites {
 		return WPZOOM_AI_Catalog::is_connected();
 	}
 
+	/**
+	 * Ability wpzoom/ai-status: whether this site is connected to WPZOOM AI, and its quota.
+	 *
+	 * @return array Connection, license and quota details.
+	 */
 	public static function ai_status() {
 		$licensed = '' !== WPZOOM_AI_Catalog::premium_license();
 		$out      = array(
@@ -209,6 +249,13 @@ class WPZOOM_AI_Starter_Sites {
 		return $out;
 	}
 
+	/**
+	 * Ability wpzoom/connect-ai: registers the site with WPZOOM AI by email; the service sends a six-digit code.
+	 *
+	 * @param array $in The ability input.
+	 *
+	 * @return array|WP_Error The registration state, or an error.
+	 */
 	public static function connect_ai( array $in ) {
 		$email = sanitize_email( (string) ( $in['email'] ?? '' ) );
 		if ( ! is_email( $email ) ) {
@@ -233,6 +280,13 @@ class WPZOOM_AI_Starter_Sites {
 		);
 	}
 
+	/**
+	 * Ability wpzoom/verify-ai-code: finishes the registration with the code from the email.
+	 *
+	 * @param array $in The ability input.
+	 *
+	 * @return array|WP_Error The registration state, or an error.
+	 */
 	public static function verify_ai_code( array $in ) {
 		$code = preg_replace( '/\D+/', '', (string) ( $in['code'] ?? '' ) );
 		if ( 6 !== strlen( $code ) ) {
@@ -249,6 +303,11 @@ class WPZOOM_AI_Starter_Sites {
 
 	/* ---------- section catalog ---------- */
 
+	/**
+	 * Starter Sites' AI page builder.
+	 *
+	 * @return \Inspiro\Starter_Sites\Ai\AiPageBuilder The builder.
+	 */
 	private static function builder() {
 		return \Inspiro\Starter_Sites\Ai\AiPageBuilder::get_instance();
 	}
@@ -303,6 +362,13 @@ class WPZOOM_AI_Starter_Sites {
 		return new WP_Error( 'wpzoom_catalog_unavailable', __( 'The section catalog could not be loaded from ai.wpzoom.com right now. Try again in a few minutes.', 'wpzoom-ai-connect' ), array( 'status' => 503 ) );
 	}
 
+	/**
+	 * Ability wpzoom/list-sections: the catalog of ready-made sections and what each needs.
+	 *
+	 * @param array $in The ability input.
+	 *
+	 * @return array|WP_Error The catalog, or an error.
+	 */
 	public static function list_sections( array $in ) {
 		$index = self::catalog_index();
 		if ( is_wp_error( $index ) ) {
@@ -353,7 +419,13 @@ class WPZOOM_AI_Starter_Sites {
 		);
 	}
 
-	/** Creates or extends a page with block markup and marks it so the sections' stylesheet loads. */
+	/**
+	 * Creates or extends a page with block markup and marks it so the sections' stylesheet loads.
+	 *
+	 * @param array  $in The ability input.
+	 * @param string $markup The block markup.
+	 * @param string $default_title The title to use when the request has none.
+	 */
 	private static function place_markup( array $in, string $markup, string $default_title ) {
 		$page_id = isset( $in['page_id'] ) ? (int) $in['page_id'] : 0;
 		$created = false;
@@ -390,6 +462,9 @@ class WPZOOM_AI_Starter_Sites {
 	/**
 	 * Renders the sections through Starter Sites' builder (when active) or the plugin's own code, and explains
 	 * every id that did not render.
+	 *
+	 * @param array $ids The section ids.
+	 * @param array $headlines Headlines to use, by section.
 	 *
 	 * @return array|WP_Error { markup: id => html, skipped: id => reason, placeholders: ids, site_media: ids }
 	 */
@@ -437,6 +512,13 @@ class WPZOOM_AI_Starter_Sites {
 		return $out;
 	}
 
+	/**
+	 * Ability wpzoom/insert-sections: adds catalog sections to a page.
+	 *
+	 * @param array $in The ability input.
+	 *
+	 * @return array|WP_Error The page and what was added, or an error.
+	 */
 	public static function insert_sections( array $in ) {
 		$ids       = array();
 		$headlines = array();
@@ -497,6 +579,11 @@ class WPZOOM_AI_Starter_Sites {
 		return $placed;
 	}
 
+	/**
+	 * Rewrites the "not registered" error into one that says which ability to call.
+	 *
+	 * @param WP_Error $error The error from the service.
+	 */
 	private static function ai_error( WP_Error $error ): WP_Error {
 		if ( 'ai_registration_required' === $error->get_error_code() ) {
 			return new WP_Error( $error->get_error_code(), __( 'This site is not connected to WPZOOM AI yet. Call wpzoom/connect-ai with the user\'s email (with their consent), then wpzoom/verify-ai-code.', 'wpzoom-ai-connect' ) );
@@ -504,6 +591,13 @@ class WPZOOM_AI_Starter_Sites {
 		return $error;
 	}
 
+	/**
+	 * Ability wpzoom/plan-page: asks WPZOOM AI to plan the sections of a page.
+	 *
+	 * @param array $in The ability input.
+	 *
+	 * @return array|WP_Error The plan, or an error.
+	 */
 	public static function plan_page( array $in ) {
 		if ( ! self::ai_available() ) {
 			return self::unavailable( __( 'AI page planning', 'wpzoom-ai-connect' ) );
@@ -527,6 +621,13 @@ class WPZOOM_AI_Starter_Sites {
 		);
 	}
 
+	/**
+	 * Ability wpzoom/build-page: queues a background job that builds a page from a plan.
+	 *
+	 * @param array $in The ability input.
+	 *
+	 * @return array|WP_Error The queued job, or an error.
+	 */
 	public static function build_page( array $in ) {
 		if ( ! self::ai_available() ) {
 			return self::unavailable( __( 'AI page building', 'wpzoom-ai-connect' ) );
@@ -562,7 +663,12 @@ class WPZOOM_AI_Starter_Sites {
 		);
 	}
 
-	/** Background job: consume quota, build, create the page, refund on failure. */
+	/**
+	 * Background job: consume quota, build, create the page, refund on failure.
+	 *
+	 * @param array    $args The job arguments.
+	 * @param callable $progress Reports progress to the job record.
+	 */
 	public static function run_build( array $args, callable $progress ) {
 		if ( ! self::ai_available() ) {
 			return self::unavailable( __( 'AI page building', 'wpzoom-ai-connect' ) );

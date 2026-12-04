@@ -13,15 +13,26 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Lists the theme and plugin updates that are available.
+ */
 class WPZOOM_AI_Updates {
 
+	/**
+	 * Loads the admin files that hold the update functions.
+	 */
 	private static function load_admin(): void {
 		require_once ABSPATH . 'wp-admin/includes/update.php';
 		require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		require_once ABSPATH . 'wp-admin/includes/theme.php';
 	}
 
-	/** Asks WordPress.org and the premium update channels again (they cache for up to 12 hours), for what the user may update. */
+	/**
+	 * Asks WordPress.org and the premium update channels again (they cache for up to 12 hours), for what the user may update.
+	 *
+	 * @param bool $themes Whether to refresh theme updates.
+	 * @param bool $plugins Whether to refresh plugin updates.
+	 */
 	private static function refresh( bool $themes, bool $plugins ): void {
 		if ( $themes ) {
 			delete_site_transient( 'update_themes' );
@@ -33,6 +44,11 @@ class WPZOOM_AI_Updates {
 		}
 	}
 
+	/**
+	 * Where an update downloads from, in plain words.
+	 *
+	 * @param string $package The package address; empty when there is none.
+	 */
 	private static function source( string $package ): string {
 		if ( '' === $package ) {
 			return __( 'no download', 'wpzoom-ai-connect' );
@@ -41,7 +57,13 @@ class WPZOOM_AI_Updates {
 		return false !== strpos( $host, 'wordpress.org' ) ? 'WordPress.org' : $host;
 	}
 
-	/** Why an update without a download package cannot be installed, in plain words. */
+	/**
+	 * Why an update without a download package cannot be installed, in plain words.
+	 *
+	 * @param string $type plugin or theme.
+	 * @param string $name The name of the plugin or theme.
+	 * @param string $author The author of the plugin or theme.
+	 */
 	private static function no_package_reason( string $type, string $name, string $author ): string {
 		if ( 'theme' === $type && false !== stripos( $author, 'wpzoom' ) && class_exists( 'WPZOOM_AI_Diagnostics' ) ) {
 			$license = WPZOOM_AI_Diagnostics::license_status();
@@ -61,7 +83,11 @@ class WPZOOM_AI_Updates {
 		return sprintf( /* translators: %s: theme or plugin name */ __( 'The update for %s has no download, which usually means its license is missing or expired, or the vendor delivers updates elsewhere. Check Dashboard → Updates or the vendor\'s site.', 'wpzoom-ai-connect' ), $name );
 	}
 
-	/** Problems that block an update before it starts: requirements and file access. */
+	/**
+	 * Problems that block an update before it starts: requirements and file access.
+	 *
+	 * @param array $update The update, as WordPress reports it.
+	 */
 	private static function blockers( array $update ): array {
 		$out = array();
 		if ( ! empty( $update['requires_php'] ) && version_compare( PHP_VERSION, (string) $update['requires_php'], '<' ) ) {
@@ -73,7 +99,11 @@ class WPZOOM_AI_Updates {
 		return $out;
 	}
 
-	/** @return array{0: array, 1: array} themes and plugins with the update data WordPress has. */
+	/**
+	 * The available updates, as WordPress holds them.
+	 *
+	 * @return array{0: array, 1: array} Themes and plugins with the update data WordPress has.
+	 */
 	private static function items(): array {
 		$theme_updates  = get_site_transient( 'update_themes' );
 		$plugin_updates = get_site_transient( 'update_plugins' );
@@ -123,7 +153,11 @@ class WPZOOM_AI_Updates {
 		return array( $themes, $plugins );
 	}
 
-	/** wpzoom/list-updates */
+	/**
+	 * Ability wpzoom/list-updates
+	 *
+	 * @param array $in The ability input.
+	 */
 	public static function all( array $in = array() ) {
 		self::load_admin();
 		$can_themes  = current_user_can( 'update_themes' );

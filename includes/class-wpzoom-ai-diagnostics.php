@@ -9,8 +9,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Checks the site for problems that stop the connection or the theme from working.
+ */
 class WPZOOM_AI_Diagnostics {
 
+	/**
+	 * Whether the active theme, or its parent, is made by WPZOOM.
+	 */
 	private static function is_wpzoom_theme(): bool {
 		$theme  = wp_get_theme();
 		$parent = $theme->parent();
@@ -22,6 +28,9 @@ class WPZOOM_AI_Diagnostics {
 		return class_exists( 'WPZOOM' ) || defined( 'WPZOOM_INC' );
 	}
 
+	/**
+	 * The license state of the active WPZOOM theme: name, whether it needs one, and whether it is active.
+	 */
 	public static function license_status(): array {
 		$theme    = wp_get_theme();
 		$template = get_template();
@@ -71,6 +80,8 @@ class WPZOOM_AI_Diagnostics {
 	}
 
 	/**
+	 * Ability wpzoom/diagnose: checks the site for problems that stop the connection or the theme from working.
+	 *
 	 * @return array { summary: array, checks: array }
 	 */
 	public static function diagnose(): array {

@@ -18,6 +18,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Reads and edits the content fields of widgets on Elementor pages.
+ */
 class WPZOOM_AI_Elementor {
 
 	/** Control types whose values are content an AI may change. */
@@ -29,15 +32,27 @@ class WPZOOM_AI_Elementor {
 	/** Longest text returned per field in the outline. */
 	const MAX_TEXT = 600;
 
+	/**
+	 * Whether Elementor is loaded.
+	 */
 	public static function available(): bool {
 		return did_action( 'elementor/loaded' ) && class_exists( '\Elementor\Plugin' );
 	}
 
+	/**
+	 * The error returned when Elementor is not active.
+	 *
+	 * @return WP_Error The error.
+	 */
 	private static function unavailable() {
 		return new WP_Error( 'wpzoom_no_elementor', __( 'Elementor is not active on this site.', 'wpzoom-ai-connect' ) );
 	}
 
-	/** The Elementor document of a post the current user may edit, or an error. */
+	/**
+	 * The Elementor document of a post the current user may edit, or an error.
+	 *
+	 * @param int $post_id The post ID.
+	 */
 	private static function document( int $post_id ) {
 		if ( ! self::available() ) {
 			return self::unavailable();
@@ -56,11 +71,20 @@ class WPZOOM_AI_Elementor {
 		return $document;
 	}
 
+	/**
+	 * Whether an element is one of Elementor's atomic (v4) elements, which this plugin only reads.
+	 *
+	 * @param array $element The raw Elementor element data.
+	 */
 	private static function is_atomic( array $element ): bool {
 		return 0 === strpos( (string) ( $element['elType'] ?? '' ), 'e-' ) || 0 === strpos( (string) ( $element['widgetType'] ?? '' ), 'e-' );
 	}
 
-	/** An Elementor element object for raw element data, or null for unknown widgets (an add-on that was removed). */
+	/**
+	 * An Elementor element object for raw element data, or null for unknown widgets (an add-on that was removed).
+	 *
+	 * @param array $element The raw Elementor element data.
+	 */
 	private static function instance( array $element ) {
 		try {
 			return \Elementor\Plugin::$instance->elements_manager->create_element_instance( $element );
@@ -69,7 +93,12 @@ class WPZOOM_AI_Elementor {
 		}
 	}
 
-	/** The content controls of an element: name => control, only those that apply with its current settings. */
+	/**
+	 * The content controls of an element: name => control, only those that apply with its current settings.
+	 *
+	 * @param object|null $instance The Elementor element object, or null.
+	 * @param array       $element The raw Elementor element data.
+	 */
 	private static function controls( $instance, array $element ): array {
 		$out      = array();
 		$settings = $instance->get_settings();
@@ -94,19 +123,29 @@ class WPZOOM_AI_Elementor {
 		return $out;
 	}
 
+	/**
+	 * A text cut to the length the outline shows.
+	 *
+	 * @param string $text The text.
+	 */
 	private static function short( string $text ): string {
 		$text = trim( $text );
 		return strlen( $text ) > self::MAX_TEXT ? substr( $text, 0, self::MAX_TEXT ) . '…' : $text;
 	}
 
-	/** A field value as the outline shows it. */
+	/**
+	 * A field value as the outline shows it.
+	 *
+	 * @param array $control The control definition.
+	 * @param mixed $value The field value.
+	 */
 	private static function show( array $control, $value ) {
 		switch ( $control['type'] ) {
 			case 'url':
 				return is_array( $value ) ? (string) ( $value['url'] ?? '' ) : (string) $value;
 			case 'media':
 				if ( is_array( $value ) && ! empty( $value['url'] ) && empty( $value['id'] ) && false !== strpos( (string) $value['url'], 'elementor/assets/images/placeholder' ) ) {
-					return null; // Elementor's grey placeholder: no image chosen
+					return null; // Elementor's grey placeholder: no image chosen.
 				}
 				return is_array( $value ) && ! empty( $value['url'] ) ? array_filter( array( 'url' => $value['url'], 'id' => (int) ( $value['id'] ?? 0 ) ?: null, 'alt' => $value['alt'] ?? null ) ) : null;
 			case 'gallery':
@@ -140,6 +179,12 @@ class WPZOOM_AI_Elementor {
 		}
 	}
 
+	/**
+	 * The name of an element in the outline: the widget title, or its type.
+	 *
+	 * @param object|null $instance The Elementor element object, or null.
+	 * @param array       $element The raw Elementor element data.
+	 */
 	private static function label( $instance, array $element ): string {
 		if ( 'widget' === ( $element['elType'] ?? '' ) ) {
 			return method_exists( $instance, 'get_title' ) ? (string) $instance->get_title() : (string) ( $element['widgetType'] ?? 'Widget' );
@@ -147,7 +192,12 @@ class WPZOOM_AI_Elementor {
 		return ucfirst( (string) ( $element['elType'] ?? 'element' ) );
 	}
 
-	/** One element of the outline, with its fields, or null when it has nothing to show. */
+	/**
+	 * One element of the outline, with its fields, or null when it has nothing to show.
+	 *
+	 * @param array $element The raw Elementor element data.
+	 * @param bool  $include_empty Whether to include elements with no content.
+	 */
 	private static function describe( array $element, bool $include_empty ) {
 		if ( self::is_atomic( $element ) ) {
 			return array(
@@ -180,7 +230,15 @@ class WPZOOM_AI_Elementor {
 		return $out;
 	}
 
-	/** Widgets (and boxes with a background) under an element, depth first. */
+	/**
+	 * Widgets (and boxes with a background) under an element, depth first.
+	 *
+	 * @param array $elements The Elementor elements.
+	 * @param bool  $include_empty Whether to include elements with no content.
+	 * @param array &$out The results, filled in.
+	 * @param int   &$atomic Count of atomic elements found so far.
+	 * @param int   $section The number of the section the element is in.
+	 */
 	private static function flatten( array $elements, bool $include_empty, array &$out, int &$atomic, int $section = 0 ) {
 		foreach ( $elements as $index => $element ) {
 			if ( ! is_array( $element ) || empty( $element['id'] ) ) {
@@ -213,6 +271,7 @@ class WPZOOM_AI_Elementor {
 	 *
 	 * @param int   $post_id The page.
 	 * @param array $root    The page's text and background colors, for what Elementor's Site Settings leave unset.
+	 *
 	 * @return array|null { pairs, unknown }, or null when the page is not built with Elementor (or Elementor is off).
 	 */
 	public static function color_pairs( int $post_id, array $root ): ?array {
@@ -272,12 +331,16 @@ class WPZOOM_AI_Elementor {
 				}
 			}
 		} catch ( \Throwable $e ) {
-			// no kit: colors set on widgets are still read
+			// no kit: colors set on widgets are still read.
 		}
 		return $out;
 	}
 
-	/** The body text and background colors from Site Settings, when set. */
+	/**
+	 * The body text and background colors from Site Settings, when set.
+	 *
+	 * @param array $globals Elementor's global colors.
+	 */
 	private static function kit_colors( array $globals ): array {
 		$out = array( 'text' => '', 'background' => '' );
 		try {
@@ -295,12 +358,17 @@ class WPZOOM_AI_Elementor {
 				$out['background'] = $pick( 'body_background_color' );
 			}
 		} catch ( \Throwable $e ) {
-			// no kit
+			// no kit.
 		}
 		return $out;
 	}
 
-	/** A global color reference (globals/colors?id=primary) as [ color, title ], or null. */
+	/**
+	 * A global color reference (globals/colors?id=primary) as [ color, title ], or null.
+	 *
+	 * @param string $ref The reference.
+	 * @param array  $globals Elementor's global colors.
+	 */
 	private static function global_value( string $ref, array $globals ): ?array {
 		if ( ! preg_match( '/[?&]id=([a-z0-9_-]+)/i', $ref, $m ) ) {
 			return null;
@@ -310,6 +378,11 @@ class WPZOOM_AI_Elementor {
 
 	/**
 	 * A color control's value: [ value, global ] (global: the global color's title, or ''), or null when it inherits.
+	 *
+	 * @param array  $controls The controls, name => control.
+	 * @param array  $settings The element's settings.
+	 * @param string $name The name.
+	 * @param array  $context Where the element sits: ancestors and defaults.
 	 */
 	private static function color_value( array $controls, array $settings, string $name, array $context ): ?array {
 		$refs = (array) ( $settings['__globals__'] ?? array() );
@@ -333,6 +406,12 @@ class WPZOOM_AI_Elementor {
 	/**
 	 * The background an element sets for what is inside it (a container's, or a widget's Advanced-tab background):
 	 * [ value, label, from ], "image" as the value for an image, gradient, video or slideshow, or null for none.
+	 *
+	 * @param array       $element The raw Elementor element data.
+	 * @param object|null $instance The Elementor element object, or null.
+	 * @param array       $settings The element's settings.
+	 * @param array       $context Where the element sits: ancestors and defaults.
+	 * @param string      $prefix The control name prefix.
 	 */
 	private static function own_background( array $element, $instance, array $settings, array $context, string $prefix ): ?array {
 		$type = (string) ( $settings[ $prefix . 'background_background' ] ?? '' );
@@ -355,6 +434,14 @@ class WPZOOM_AI_Elementor {
 		);
 	}
 
+	/**
+	 * Walks the element tree and collects the text and background color pairs it finds.
+	 *
+	 * @param array $elements The Elementor elements.
+	 * @param array $background The background color the text sits on.
+	 * @param array $context Where the element sits: ancestors and defaults.
+	 * @param array &$out The color pairs found, filled in.
+	 */
 	private static function walk_colors( array $elements, array $background, array $context, array &$out ): void {
 		foreach ( $elements as $element ) {
 			if ( ! is_array( $element ) || empty( $element['id'] ) || self::is_atomic( $element ) ) {
@@ -377,7 +464,16 @@ class WPZOOM_AI_Elementor {
 		}
 	}
 
-	/** The text color pairs of one widget. */
+	/**
+	 * The text color pairs of one widget.
+	 *
+	 * @param array       $element The raw Elementor element data.
+	 * @param object|null $instance The Elementor element object, or null.
+	 * @param array       $settings The widget's settings.
+	 * @param array       $background The background color the text sits on.
+	 * @param array       $context Where the element sits: ancestors and defaults.
+	 * @param array       &$out The color pairs found, filled in.
+	 */
 	private static function widget_colors( array $element, $instance, array $settings, array $background, array $context, array &$out ): void {
 		$controls = (array) $instance->get_controls();
 		$texts    = array();
@@ -411,10 +507,10 @@ class WPZOOM_AI_Elementor {
 		foreach ( $texts as $name => $where ) {
 			$text = self::color_value( $controls, $settings, $name, $context );
 			if ( ! $text && 'button_text_color' === $name ) {
-				$text = array( 'value' => '#ffffff', 'global' => '' ); // Elementor's own button style
+				$text = array( 'value' => '#ffffff', 'global' => '' ); // Elementor's own button style.
 			}
 			if ( ! $text ) {
-				continue; // inherits: covered by the widget-level pair below
+				continue; // inherits: covered by the widget-level pair below.
 			}
 			$found = true;
 			// The background of the same part of the widget, the most specific one that contains it.
@@ -428,7 +524,7 @@ class WPZOOM_AI_Elementor {
 				$type_key = substr( $back_name, 0, -strlen( '_color' ) ) . '_background';
 				$type     = (string) ( $settings[ $type_key ] ?? 'classic' );
 				if ( '' === $type ) {
-					continue; // that background is off
+					continue; // that background is off.
 				}
 				if ( 'classic' !== $type ) {
 					$back = array( 'value' => 'image', 'label' => 'a gradient', 'from' => $id );
@@ -442,11 +538,11 @@ class WPZOOM_AI_Elementor {
 				}
 			}
 			if ( ! $back && 'button_text_color' === $name ) {
-				$back = array( 'value' => '#69727d', 'label' => __( 'Elementor\'s default button background', 'wpzoom-ai-connect' ), 'from' => $id ); // Elementor's own button style
+				$back = array( 'value' => '#69727d', 'label' => __( 'Elementor\'s default button background', 'wpzoom-ai-connect' ), 'from' => $id ); // Elementor's own button style.
 			}
 			$back = $back ?: $background;
 			if ( '' === $back['value'] ) {
-				continue; // on the page background, which the page does not declare: nothing to compare against
+				continue; // on the page background, which the page does not declare: nothing to compare against.
 			}
 			$size = $heading ? strtolower( (string) ( $settings['header_size'] ?? 'h2' ) ) : '';
 			$out['pairs'][] = array(
@@ -470,13 +566,24 @@ class WPZOOM_AI_Elementor {
 		}
 	}
 
+	/**
+	 * A control's label, or a readable one made from its name.
+	 *
+	 * @param array  $controls The controls, name => control.
+	 * @param string $name The name.
+	 */
 	private static function control_label( array $controls, string $name ): string {
 		$label = (string) ( $controls[ $name ]['label'] ?? '' );
 		// Elementor drops control labels on the front end, so the name is made readable: grid_title_style_color → Grid title style.
 		return '' !== $label ? wp_strip_all_tags( $label ) : ucfirst( str_replace( '_', ' ', (string) preg_replace( '/_color$/', '', $name ) ) );
 	}
 
-	/** Whether a widget shows text: a filled text, textarea or editor field. */
+	/**
+	 * Whether a widget shows text: a filled text, textarea or editor field.
+	 *
+	 * @param array $controls The controls, name => control.
+	 * @param array $settings The settings.
+	 */
 	private static function has_text( array $controls, array $settings ): bool {
 		foreach ( $controls as $name => $control ) {
 			if ( in_array( $control['type'] ?? '', array( 'text', 'textarea', 'wysiwyg' ), true ) && '_' !== substr( (string) $name, 0, 1 ) && is_string( $settings[ $name ] ?? null ) && '' !== trim( wp_strip_all_tags( $settings[ $name ] ) ) ) {
@@ -488,7 +595,11 @@ class WPZOOM_AI_Elementor {
 
 	/* ----- abilities ----- */
 
-	/** Posts, pages and Elementor templates (headers, footers, popups...) built with Elementor. */
+	/**
+	 * Posts, pages and Elementor templates (headers, footers, popups...) built with Elementor.
+	 *
+	 * @param array $in The ability input.
+	 */
 	public static function pages( array $in = array() ) {
 		if ( ! self::available() ) {
 			return self::unavailable();
@@ -541,7 +652,11 @@ class WPZOOM_AI_Elementor {
 		);
 	}
 
-	/** The outline of one Elementor page: every widget with its id and content fields. */
+	/**
+	 * The outline of one Elementor page: every widget with its id and content fields.
+	 *
+	 * @param array $in The ability input.
+	 */
 	public static function get( array $in ) {
 		$document = self::document( (int) ( $in['post_id'] ?? 0 ) );
 		if ( is_wp_error( $document ) ) {
@@ -569,7 +684,14 @@ class WPZOOM_AI_Elementor {
 		return $out;
 	}
 
-	/** Finds an element by id in raw element data, by reference. */
+	/**
+	 * Finds an element by id in raw element data, by reference.
+	 *
+	 * @param array  $elements The raw Elementor elements.
+	 * @param string $id       The element id.
+	 *
+	 * @return array|null Reference to the element, or null when there is none.
+	 */
 	private static function &find( array &$elements, string $id ) {
 		$none = null;
 		foreach ( $elements as &$element ) {
@@ -586,7 +708,12 @@ class WPZOOM_AI_Elementor {
 		return $none;
 	}
 
-	/** A media value from a media id, an image URL, or { id, url, alt }. */
+	/**
+	 * A media value from a media id, an image URL, or { id, url, alt }.
+	 *
+	 * @param mixed $value A media id, an image URL, or an array with id, url and alt.
+	 * @param mixed $old The media value the field has now.
+	 */
 	private static function media( $value, $old ) {
 		if ( null === $value || '' === $value ) {
 			return array( 'url' => '', 'id' => '' );
@@ -623,7 +750,14 @@ class WPZOOM_AI_Elementor {
 		return $out + array_intersect_key( $old, array( 'size' => true ) );
 	}
 
-	/** A new raw value for one field from what the AI sent, merged onto the old value. */
+	/**
+	 * A new raw value for one field from what the AI sent, merged onto the old value.
+	 *
+	 * @param array  $control The control.
+	 * @param mixed  $value The value the AI sent.
+	 * @param mixed  $old The value the field has now.
+	 * @param string $path The path of the value.
+	 */
 	private static function value( array $control, $value, $old, string $path ) {
 		switch ( $control['type'] ) {
 			case 'url':
@@ -670,7 +804,14 @@ class WPZOOM_AI_Elementor {
 		}
 	}
 
-	/** The full new list of a repeater: items with an existing _id start from that item, new ones get an id. */
+	/**
+	 * The full new list of a repeater: items with an existing _id start from that item, new ones get an id.
+	 *
+	 * @param array  $control The control.
+	 * @param mixed  $value The list the AI sent.
+	 * @param mixed  $old The list the field has now.
+	 * @param string $path The path of the value.
+	 */
 	private static function repeater( array $control, $value, $old, string $path ) {
 		if ( ! is_array( $value ) || ( $value && array_keys( $value ) !== range( 0, count( $value ) - 1 ) ) ) {
 			return new WP_Error( 'wpzoom_bad_value', sprintf( /* translators: %s: the field's path in the request */ __( '%s: a list is the full new list of items, each an object (keep "_id" for existing items).', 'wpzoom-ai-connect' ), $path ) );
@@ -726,7 +867,12 @@ class WPZOOM_AI_Elementor {
 		return $out;
 	}
 
-	/** The previous value of a field, in the shape update() accepts, for undo. */
+	/**
+	 * The previous value of a field, in the shape update() accepts, for undo.
+	 *
+	 * @param array $control The control.
+	 * @param mixed $old The value the field has now.
+	 */
 	private static function previous( array $control, $old ) {
 		switch ( $control['type'] ) {
 			case 'url':
@@ -758,6 +904,8 @@ class WPZOOM_AI_Elementor {
 	/**
 	 * Changes content fields of widgets on one Elementor page and saves it through Elementor.
 	 * Returns what changed and "previous": the same changes with the old values, which undo it.
+	 *
+	 * @param array $in The ability input.
 	 */
 	public static function update( array $in ) {
 		$post_id  = (int) ( $in['post_id'] ?? 0 );

@@ -9,11 +9,17 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * The site overview an AI reads first.
+ */
 class WPZOOM_AI_Site {
 
 	/**
+	 * Ability wpzoom/site-overview: the site title, theme, WPZOOM plugins and content counts.
+	 *
 	 * @param mixed $input Unused.
-	 * @return array
+	 *
+	 * @return array The overview.
 	 */
 	public static function overview( $input = null ): array {
 		$theme  = wp_get_theme();

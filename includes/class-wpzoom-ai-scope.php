@@ -25,6 +25,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Limits what the connection can reach: only the routes this plugin lists, never users, plugins or settings.
+ */
 class WPZOOM_AI_Scope {
 
 	/** The application password name the connector asks WordPress to create. */
@@ -84,10 +87,18 @@ class WPZOOM_AI_Scope {
 	 */
 	const OPTIONS_WRITE_ABILITIES = array( 'wpzoom/clear-cache', 'wpzoom/update-theme-options' );
 
-	/** Whether the current request was authenticated with the connection (remembered once it is known). */
+	/**
+	 * Whether the current request was authenticated with the connection (remembered once it is known).
+	 *
+	 * @var bool
+	 */
 	private static $active = false;
 
-	/** Whether the current request runs one of OPTIONS_WRITE_ABILITIES (set in pre_dispatch). */
+	/**
+	 * Whether the current request runs one of OPTIONS_WRITE_ABILITIES (set in pre_dispatch).
+	 *
+	 * @var bool
+	 */
 	private static $options_ability = false;
 
 	/** When an AI last used the connection (epoch seconds), for the AI Connect screen's "waiting for your AI" state. */
@@ -96,6 +107,9 @@ class WPZOOM_AI_Scope {
 	/** On how many different days an AI used the connection, and since when; the review notice waits for real use. */
 	const AI_DAYS_OPTION = 'wpzoom_ai_connect_ai_days';
 
+	/**
+	 * Hooks the connection scope: capability mapping, route checks, call tracking and XML-RPC refusal.
+	 */
 	public static function init() {
 		add_filter( 'map_meta_cap', array( __CLASS__, 'map_meta_cap' ), 10, 4 );
 		add_filter( 'rest_pre_dispatch', array( __CLASS__, 'pre_dispatch' ), 10, 3 );
@@ -122,7 +136,11 @@ class WPZOOM_AI_Scope {
 		return self::$active;
 	}
 
-	/** Whether an application password record is the connection. */
+	/**
+	 * Whether an application password record is the connection.
+	 *
+	 * @param array $item The Application Password record.
+	 */
 	private static function is_connector_password( array $item ): bool {
 		return 0 === strcasecmp( (string) ( $item['name'] ?? '' ), self::APP_NAME );
 	}
@@ -141,6 +159,7 @@ class WPZOOM_AI_Scope {
 	 * @param string   $cap     Capability asked for.
 	 * @param int      $user_id User the check is about.
 	 * @param array    $args    Context (object ids).
+	 *
 	 * @return string[]
 	 */
 	public static function map_meta_cap( $caps, $cap, $user_id, $args ) {
@@ -177,6 +196,9 @@ class WPZOOM_AI_Scope {
 	 * block directory are off limits. A custom post type's routes follow the owner's choice for that type, under its
 	 * own namespace too. Everything else (other plugins' namespaces, batch, site health, the block editor's helpers)
 	 * is not reachable through the connection.
+	 *
+	 * @param string $route The REST route.
+	 * @param string $method The HTTP method.
 	 */
 	public static function route_allowed( string $route, string $method ): bool {
 		$route = '/' . ltrim( $route, '/' );
@@ -214,6 +236,8 @@ class WPZOOM_AI_Scope {
 	/**
 	 * Notes that an AI used the connection. Pairing only reads the index and the connected user (to check the new
 	 * password), so those two do not count. Written at most every five minutes.
+	 *
+	 * @param string $route The REST route.
 	 */
 	private static function note_ai_call( string $route ): void {
 		$route = '/' . trim( $route, '/' );
@@ -259,6 +283,8 @@ class WPZOOM_AI_Scope {
 	/**
 	 * When an AI last used the connection, 0 if never. Connections made before 0.12.2 count as used when their
 	 * password was used on a later day than it was created (WordPress records that at most once a day).
+	 *
+	 * @param array $connections The connections, each with a last-used time.
 	 */
 	public static function last_ai_call( array $connections ): int {
 		$last = (int) get_option( self::LAST_AI_CALL_OPTION, 0 );
@@ -273,7 +299,13 @@ class WPZOOM_AI_Scope {
 		return 0;
 	}
 
-	/** Refuses routes outside the connection's scope before any handler runs. */
+	/**
+	 * Refuses routes outside the connection's scope before any handler runs.
+	 *
+	 * @param mixed           $result The result so far; null to carry on.
+	 * @param WP_REST_Server  $server The REST server.
+	 * @param WP_REST_Request $request The request.
+	 */
 	public static function pre_dispatch( $result, $server, $request ) {
 		if ( null !== $result || ! ( $request instanceof WP_REST_Request ) || ! self::is_connector_request() ) {
 			return $result;
@@ -308,7 +340,13 @@ class WPZOOM_AI_Scope {
 		);
 	}
 
-	/** The connection works through the REST API only: XML-RPC refuses it. */
+	/**
+	 * The connection works through the REST API only: XML-RPC refuses it.
+	 *
+	 * @param mixed $error The authentication error so far.
+	 * @param mixed $user The authenticated user, or an error.
+	 * @param array $item The Application Password record.
+	 */
 	public static function refuse_xmlrpc( $error, $user, $item ) {
 		if ( defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST && $error instanceof WP_Error && is_array( $item ) && self::is_connector_password( $item ) ) {
 			$error->add( 'wpzoom_ai_connect_rest_only', __( 'The WPZOOM AI Connect connection works through the REST API only.', 'wpzoom-ai-connect' ) );

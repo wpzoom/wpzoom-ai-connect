@@ -17,6 +17,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * The setting that decides which custom post types the connection may read or change.
+ */
 class WPZOOM_AI_Post_Types {
 
 	const OPTION = 'wpzoom_ai_connect_post_types';
@@ -55,7 +58,11 @@ class WPZOOM_AI_Post_Types {
 	const READ_CAPS  = array( 'read_post', 'read_page' );
 	const WRITE_CAPS = array( 'edit_post', 'edit_page', 'delete_post', 'delete_page', 'publish_post' );
 
-	/** Whether this setting applies to a post type: every registered type that is not built into WordPress. */
+	/**
+	 * Whether this setting applies to a post type: every registered type that is not built into WordPress.
+	 *
+	 * @param string $post_type The post type.
+	 */
 	private static function governed( string $post_type ): bool {
 		$type = get_post_type_object( $post_type );
 		return $type && ! $type->_builtin;
@@ -67,7 +74,11 @@ class WPZOOM_AI_Post_Types {
 	 */
 	const TYPE_ALIASES = array( 'shop_order_placehold' => 'shop_order', 'shop_order_refund' => 'shop_order' );
 
-	/** The access a post type has through the connection. */
+	/**
+	 * The access a post type has through the connection.
+	 *
+	 * @param string $post_type The post type.
+	 */
 	public static function mode( string $post_type ): string {
 		$post_type = self::TYPE_ALIASES[ $post_type ] ?? $post_type;
 		if ( ! self::governed( $post_type ) ) {
@@ -84,17 +95,30 @@ class WPZOOM_AI_Post_Types {
 		return in_array( $post_type, self::READ_BY_DEFAULT, true ) ? self::READ : self::NONE;
 	}
 
-	/** Whether an access mode allows a read or a write. */
+	/**
+	 * Whether an access mode allows a read or a write.
+	 *
+	 * @param string $mode The access mode: off, read or write.
+	 * @param bool   $read True for a read, false for a write.
+	 */
 	public static function mode_allows( string $mode, bool $read ): bool {
 		return self::EDIT === $mode || ( self::READ === $mode && $read );
 	}
 
-	/** Whether the current request may write to this type. Requests not made with the connection are not limited here. */
+	/**
+	 * Whether the current request may write to this type. Requests not made with the connection are not limited here.
+	 *
+	 * @param string $post_type The post type.
+	 */
 	public static function may_write( string $post_type ): bool {
 		return ! WPZOOM_AI_Scope::is_connector_request() || self::mode_allows( self::mode( $post_type ), false );
 	}
 
-	/** The access of the custom post type a REST route belongs to, or null when it does not belong to one. */
+	/**
+	 * The access of the custom post type a REST route belongs to, or null when it does not belong to one.
+	 *
+	 * @param string $route The REST route.
+	 */
 	public static function mode_for_route( string $route ): ?string {
 		foreach ( get_post_types( array( '_builtin' => false, 'show_in_rest' => true ), 'objects' ) as $type ) {
 			$prefix = '/' . trim( $type->rest_namespace ?: 'wp/v2', '/' ) . '/' . ( $type->rest_base ?: $type->name );
@@ -109,6 +133,10 @@ class WPZOOM_AI_Post_Types {
 	 * Whether the setting refuses a per-post capability, so tools that work on a post by id respect it as well as the
 	 * REST routes do. A read-only type keeps edit_post on read requests: WordPress asks for it to return a post with
 	 * context=edit, and the request cannot change anything.
+	 *
+	 * @param string $cap The capability.
+	 * @param array  $args The arguments of the capability check.
+	 * @param bool   $read_request Whether the request only reads.
 	 */
 	public static function denies_cap( string $cap, array $args, bool $read_request ): bool {
 		$is_read  = in_array( $cap, self::READ_CAPS, true );
@@ -178,6 +206,8 @@ class WPZOOM_AI_Post_Types {
 	 * The post type an ability works on and whether it only reads, or null when the choice does not govern it.
 	 * WooCommerce abilities not in the map are placed by their name, so a new one is not open before it is known:
 	 * orders and refunds, coupons, products; anything else (customers...) maps to a type that is always closed.
+	 *
+	 * @param string $name The ability name.
 	 */
 	private static function ability_target( string $name ): ?array {
 		$map = self::ability_types();
@@ -197,8 +227,12 @@ class WPZOOM_AI_Post_Types {
 	}
 
 	/**
-	 * wp_register_ability_args: wraps the permission check of the abilities ability_target() places, so the owner's
-	 * choice applies however the ability is run (REST, MCP adapter, PHP). Other callers are not limited here.
+	 * Wraps the permission check of the abilities ability_target() places, so the owner's choice applies
+	 * however the ability is run (REST, MCP adapter, PHP). Other callers are not limited here. Runs on the
+	 * wp_register_ability_args filter.
+	 *
+	 * @param mixed $args The ability arguments.
+	 * @param mixed $name The ability name.
 	 */
 	public static function gate_ability_args( $args, $name ) {
 		if ( ! is_array( $args ) || ! is_string( $name ) || null === self::ability_target( $name ) || ! isset( $args['permission_callback'] ) || ! is_callable( $args['permission_callback'] ) ) {
@@ -212,7 +246,11 @@ class WPZOOM_AI_Post_Types {
 		return $args;
 	}
 
-	/** Why the connection may not run an ability, or null when it may. */
+	/**
+	 * Why the connection may not run an ability, or null when it may.
+	 *
+	 * @param string $name The ability name.
+	 */
 	public static function ability_refusal( string $name ): ?WP_Error {
 		$target = self::ability_target( $name );
 		if ( null === $target || ! WPZOOM_AI_Scope::is_connector_request() ) {

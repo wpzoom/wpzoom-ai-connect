@@ -15,11 +15,21 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Clears page caches after the connection changes the site.
+ */
 class WPZOOM_AI_Cache {
 
-	/** Whether this request already cleared the caches. */
+	/**
+	 * Whether this request already cleared the caches.
+	 *
+	 * @var bool
+	 */
 	private static $cleared = false;
 
+	/**
+	 * Hooks the cache clearing after write requests.
+	 */
 	public static function init() {
 		add_filter( 'rest_post_dispatch', array( __CLASS__, 'after_rest_write' ), 10, 3 );
 	}
@@ -29,7 +39,13 @@ class WPZOOM_AI_Cache {
 		return WPZOOM_AI_Scope::is_connector_request();
 	}
 
-	/** After a successful POST, PUT, PATCH or DELETE from the connector, clears the caches once. */
+	/**
+	 * After a successful POST, PUT, PATCH or DELETE from the connector, clears the caches once.
+	 *
+	 * @param mixed           $response The REST response.
+	 * @param WP_REST_Server  $server The REST server.
+	 * @param WP_REST_Request $request The request.
+	 */
 	public static function after_rest_write( $response, $server, $request ) {
 		if ( self::$cleared || ! ( $request instanceof WP_REST_Request ) || 'GET' === $request->get_method() || 'HEAD' === $request->get_method() ) {
 			return $response;
@@ -60,7 +76,7 @@ class WPZOOM_AI_Cache {
 				$work();
 				$done[] = $name;
 			} catch ( \Throwable $e ) {
-				// one cache failing does not stop the others
+				// one cache failing does not stop the others.
 			}
 		};
 
@@ -148,7 +164,11 @@ class WPZOOM_AI_Cache {
 		return $done;
 	}
 
-	/** The wpzoom/clear-cache ability. */
+	/**
+	 * The wpzoom/clear-cache ability.
+	 *
+	 * @param array $in The ability input.
+	 */
 	public static function ability( array $in = array() ): array {
 		$cleared = self::clear( ! empty( $in['elementor_css'] ) );
 		return array(

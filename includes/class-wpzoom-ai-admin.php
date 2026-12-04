@@ -11,6 +11,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * The AI Connect admin screen: the menu item, the setup guide, the settings tabs and their form handlers.
+ */
 class WPZOOM_AI_Admin {
 
 	const CONNECTOR_ORIGIN = 'https://mcp.wpzoom.com';
@@ -31,6 +34,9 @@ class WPZOOM_AI_Admin {
 	/** WPZOOM AI Connect icon: white tile with a grey border, the WPZOOM W in blue, one sparkle. Same file as assets/admin/wpzoom-ai-icon.svg (and the wordpress.org icon). */
 	const MARK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="WPZOOM AI Connect"><rect x="12" y="12" width="1000" height="1000" rx="212" fill="#ffffff" stroke="#d9dce0" stroke-width="24"/><path transform="translate(212.4 330.5) scale(8.3)" fill="#2858d1" d="M5.1 8.3H0V0.8H20.7V8.3H14.3L22.2 33.9L34.3 5.6H38.7L50.8 33.9L58.2 8.3H51.5V0.8H72.2V8.3H67L53.9 50H49.2L36.2 20L23.1 50H18.4L5.1 8.3Z"/><path transform="translate(800 228) scale(7.763) translate(-69.85 -39.5)" fill="#3496ff" stroke="#ffffff" stroke-width="3.34" stroke-linejoin="round" paint-order="stroke" d="M67.8041 54.0231C68.3961 54.4432 69.1045 54.6682 69.8304 54.6666C70.5583 54.67 71.2694 54.4425 71.8625 54.0212C72.4577 53.583 72.9084 52.9768 73.1566 52.2805L74.4709 48.2328C74.7893 47.279 75.3268 46.4111 76.0362 45.6983C76.743 44.9887 77.6064 44.4548 78.5569 44.1396L82.6733 42.8016C83.3541 42.5589 83.9421 42.1123 84.3583 41.5225C84.7758 40.9331 85 40.2286 85 39.5063C85 38.7839 84.7758 38.0794 84.3583 37.49C83.9084 36.8631 83.2698 36.398 82.5352 36.1638L78.4828 34.8494C77.5293 34.5336 76.6626 33.9996 75.9518 33.2899C75.241 32.5802 74.7056 31.7143 74.3883 30.7612L73.0487 26.6495C72.8095 25.9687 72.3646 25.3806 71.7749 24.9644C71.1807 24.5534 70.4754 24.3333 69.7529 24.3333C69.0305 24.3333 68.3252 24.5534 67.7309 24.9644C67.1244 25.3907 66.6694 25.999 66.4335 26.7017L65.0889 30.8371C64.7714 31.7624 64.2489 32.604 63.5602 33.2988C62.8716 33.9936 62.0348 34.5237 61.1123 34.8494L57.0027 36.1806C56.3152 36.4233 55.7221 36.8749 55.3042 37.4715C54.9907 37.9169 54.7855 38.4295 54.705 38.9683C54.6246 39.5071 54.6711 40.0573 54.8408 40.5749C55.0105 41.0926 55.2987 41.5635 55.6825 41.95C56.0663 42.3366 56.5351 42.6282 57.0515 42.8016L61.0972 44.1177C62.0533 44.4381 62.9216 44.977 63.6331 45.6916C64.3456 46.4019 64.8807 47.2702 65.195 48.226L66.5279 52.3226C66.766 53.0084 67.2122 53.6029 67.8041 54.0231Z"/></svg>';
 
+	/**
+	 * Hooks the AI Connect screen, its form handlers and the Plugins page link.
+	 */
 	public static function init(): void {
 		add_action( 'admin_menu', array( __CLASS__, 'add_page' ) );
 		add_action( 'admin_init', array( __CLASS__, 'maybe_redirect' ) );
@@ -42,6 +48,11 @@ class WPZOOM_AI_Admin {
 		add_filter( 'plugin_action_links_' . plugin_basename( WPZOOM_AI_CONNECT_FILE ), array( __CLASS__, 'action_links' ) );
 	}
 
+	/**
+	 * The AI Connect screen's address, with optional query arguments.
+	 *
+	 * @param array $args Query arguments.
+	 */
 	public static function url( array $args = array() ): string {
 		return add_query_arg( $args, admin_url( 'admin.php?page=' . self::PAGE ) );
 	}
@@ -57,14 +68,23 @@ class WPZOOM_AI_Admin {
 		);
 	}
 
-	/** A tab's address, with an optional #anchor inside it. */
+	/**
+	 * A tab's address, with an optional #anchor inside it.
+	 *
+	 * @param string $tab The tab id.
+	 * @param string $anchor Anchor (without the #) to scroll to.
+	 * @param array  $args Query arguments.
+	 */
 	public static function tab_url( string $tab, string $anchor = '', array $args = array() ): string {
 		return self::url( array_merge( array( 'tab' => $tab ), $args ) ) . ( '' !== $anchor ? '#' . $anchor : '' );
 	}
 
+	/**
+	 * Adds the AI Connect menu item for the administrators who may see it.
+	 */
 	public static function add_page(): void {
 		if ( ! WPZOOM_AI_Access::can_see() ) {
-			return; // another administrator chose to keep AI Connect to themselves (For developers)
+			return; // another administrator chose to keep AI Connect to themselves (For developers).
 		}
 		add_menu_page(
 			__( 'AI Connect', 'wpzoom-ai-connect' ),
@@ -111,6 +131,11 @@ class WPZOOM_AI_Admin {
 		}
 	}
 
+	/**
+	 * Adds a "Get started" link to the plugin row on the Plugins screen.
+	 *
+	 * @param array $links The plugin row links.
+	 */
 	public static function action_links( array $links ): array {
 		if ( ! WPZOOM_AI_Access::can_see() ) {
 			return $links;
@@ -119,6 +144,11 @@ class WPZOOM_AI_Admin {
 		return $links;
 	}
 
+	/**
+	 * Loads the screen's styles and script on the AI Connect page only.
+	 *
+	 * @param string $hook The admin page hook suffix.
+	 */
 	public static function enqueue( string $hook ): void {
 		if ( 'toplevel_page_' . self::PAGE !== $hook ) {
 			return;
@@ -189,6 +219,9 @@ class WPZOOM_AI_Admin {
 		return $out;
 	}
 
+	/**
+	 * Removes one connection (an Application Password this plugin created), then returns to the screen.
+	 */
 	public static function handle_disconnect(): void {
 		check_admin_referer( 'wpzoom_ai_disconnect' );
 		$user_id = isset( $_POST['user_id'] ) ? (int) $_POST['user_id'] : 0;
@@ -242,6 +275,11 @@ class WPZOOM_AI_Admin {
 
 	/* ---------- what this site can do ---------- */
 
+	/**
+	 * The wpzoom/* abilities registered on this site, with label, description and whether each only reads.
+	 *
+	 * @return array List of arrays with name, label, description and readonly.
+	 */
 	private static function abilities(): array {
 		if ( ! function_exists( 'wp_get_abilities' ) ) {
 			return array();
@@ -262,6 +300,11 @@ class WPZOOM_AI_Admin {
 		return $out;
 	}
 
+	/**
+	 * Whether a URL points at a local development host (localhost, 127.0.0.1, .test, .local), where AI apps cannot reach the site.
+	 *
+	 * @param string $url The site address.
+	 */
 	public static function is_local( string $url ): bool {
 		$host = (string) wp_parse_url( $url, PHP_URL_HOST );
 		return in_array( $host, array( 'localhost', '127.0.0.1', '[::1]' ), true ) || preg_match( '/\.(localhost|test|local)$/', $host );
@@ -340,7 +383,11 @@ class WPZOOM_AI_Admin {
 		);
 	}
 
-	/** Prompts worth trying on this particular site. */
+	/**
+	 * Prompts worth trying on this particular site.
+	 *
+	 * @param array $s The screen state.
+	 */
 	private static function prompts( array $s ): array {
 		$prompts   = array( __( 'Show me my site overview', 'wpzoom-ai-connect' ) );
 		$prompts[] = $s['diagnosis']['summary']['warnings'] > 0
@@ -392,6 +439,11 @@ class WPZOOM_AI_Admin {
 		return $tags;
 	}
 
+	/**
+	 * An inline SVG icon by name.
+	 *
+	 * @param string $name The icon name.
+	 */
 	private static function icon( string $name ): string {
 		$paths = array(
 			'copy'     => '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5h10"/>',
@@ -421,7 +473,11 @@ class WPZOOM_AI_Admin {
 		return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' . $width . '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ( $paths[ $name ] ?? '' ) . '</svg>';
 	}
 
-	/** Brand marks (Simple Icons, CC0) for the assistants the guide covers. */
+	/**
+	 * Brand marks (Simple Icons, CC0) for the assistants the guide covers.
+	 *
+	 * @param string $name The assistant: claude or chatgpt.
+	 */
 	private static function logo( string $name ): string {
 		$logos = array(
 			'claude'  => array( '#D97757', 'm4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z' ),
@@ -433,16 +489,31 @@ class WPZOOM_AI_Admin {
 		return '<svg viewBox="0 0 24 24" role="img" aria-hidden="true" fill="' . $logos[ $name ][0] . '"><path d="' . $logos[ $name ][1] . '"/></svg>';
 	}
 
+	/**
+	 * A value shown in a box with a Copy button.
+	 *
+	 * @param string $value The value to show and copy.
+	 */
 	private static function copy_field( string $value ): string {
 		return '<span class="wzai-copy"><span class="wzai-copy__text">' . esc_html( $value ) . '</span><button type="button" class="wzai-btn wzai-btn--ghost wzai-btn--sm" data-copy="' . esc_attr( $value ) . '">' . esc_html__( 'Copy', 'wpzoom-ai-connect' ) . '</button></span>';
 	}
 
+	/**
+	 * Prints an inline notice box.
+	 *
+	 * @param string $type ok, warn or info.
+	 * @param string $html The notice HTML.
+	 */
 	private static function notice( string $type, string $html ): void {
 		$icon = array( 'ok' => 'check', 'warn' => 'warn', 'info' => 'info' )[ $type ] ?? 'info';
 		echo wp_kses( '<div class="wzai-notice wzai-notice--' . esc_attr( $type ) . '" role="status">' . self::icon( $icon ) . '<div>' . $html . '</div></div>', self::allowed_html() );
 	}
 
-	/** A prompt to try, with a copy button. */
+	/**
+	 * A prompt to try, with a copy button.
+	 *
+	 * @param string $prompt The prompt text.
+	 */
 	private static function prompt_row( string $prompt ): string {
 		return '<div class="wzai-prompt"><span>' . esc_html( $prompt ) . '</span><button type="button" data-copy="' . esc_attr( $prompt ) . '" aria-label="' . esc_attr__( 'Copy', 'wpzoom-ai-connect' ) . '">' . self::icon( 'copy' ) . '</button></div>';
 	}
@@ -450,6 +521,14 @@ class WPZOOM_AI_Admin {
 	/**
 	 * One "Customize & Configure"-style card. $actions: list of [label, url, primary?, external?]. $prompt: an
 	 * example to say to the AI, shown with a copy button.
+	 *
+	 * @param string $icon The icon name.
+	 * @param string $title The card title.
+	 * @param string $about Short description of the card.
+	 * @param array  $actions Buttons or links, each a list of label, URL and style.
+	 * @param string $extra_class Extra CSS class for the card.
+	 * @param string $badge Badge markup.
+	 * @param string $prompt The prompt.
 	 */
 	private static function card( string $icon, string $title, string $about, array $actions = array(), string $extra_class = '', string $badge = '', string $prompt = '' ): void {
 		?>
@@ -521,13 +600,16 @@ class WPZOOM_AI_Admin {
 
 	/* ---------- the screen ---------- */
 
+	/**
+	 * Prints the AI Connect screen.
+	 */
 	public static function render(): void {
 		if ( ! WPZOOM_AI_Access::can_see() ) {
 			return;
 		}
 		$s          = self::state();
 		$connected  = ! empty( $s['connections'] );
-		$waiting    = $connected && ! $s['last_ai_call']; // the site is connected, but no AI app has used it yet
+		$waiting    = $connected && ! $s['last_ai_call']; // the site is connected, but no AI app has used it yet.
 		$just_done  = isset( $_GET['wzai_connected'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$just_gone  = isset( $_GET['wzai_disconnected'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$prompts    = self::prompts( $s );
@@ -554,7 +636,7 @@ class WPZOOM_AI_Admin {
 			$badge = array( 'off', __( 'Not connected yet', 'wpzoom-ai-connect' ) );
 		}
 
-		// Not menu_page_url(): the page hangs off the theme's custom 'inspiro' parent slug, which that helper turns into wp-admin/inspiro?page=…
+		// Not menu_page_url(): the page hangs off the theme's custom 'inspiro' parent slug, which that helper turns into wp-admin/inspiro?page=….
 		$starter_url = $s['starter'] ? admin_url( 'admin.php?page=inspiro-demo' ) : '';
 		$kinds       = array_keys( array_filter( $s['content'] ) );
 		$kind_label  = array( 'forms' => __( 'forms', 'wpzoom-ai-connect' ), 'portfolio' => __( 'portfolio items', 'wpzoom-ai-connect' ), 'recipes' => __( 'recipe cards', 'wpzoom-ai-connect' ) );
@@ -639,7 +721,7 @@ class WPZOOM_AI_Admin {
 							<?php else : ?>
 								<a class="wzai-btn wzai-btn--secondary" href="<?php echo esc_url( self::tab_url( 'checkup' ) ); ?>"><?php esc_html_e( 'See what to fix', 'wpzoom-ai-connect' ); ?> &rarr;</a>
 							<?php endif; ?>
-							<?php if ( ! $connected || $waiting ) : // the walkthrough, while setup isn't finished ?>
+							<?php if ( ! $connected || $waiting ) : // the walkthrough, while setup isn't finished. ?>
 								<a class="wzai-btn wzai-btn--secondary" href="<?php echo esc_url( self::VIDEO_URL ); ?>" target="_blank" rel="noopener"><?php echo wp_kses( self::icon( 'play' ), self::allowed_html() ); ?><?php esc_html_e( 'Watch the video', 'wpzoom-ai-connect' ); ?> <span class="wzai-btn__meta"><?php echo esc_html( self::VIDEO_LENGTH ); ?></span></a>
 							<?php endif; ?>
 						</div>

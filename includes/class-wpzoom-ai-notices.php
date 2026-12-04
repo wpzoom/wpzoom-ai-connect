@@ -18,6 +18,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * The setup-help and review notices shown to administrators in the dashboard.
+ */
 class WPZOOM_AI_Notices {
 
 	/** When the plugin was activated, or first loaded in wp-admin for sites that had it before the notices. */
@@ -34,9 +37,16 @@ class WPZOOM_AI_Notices {
 	const REVIEW_URL = 'https://wordpress.org/support/plugin/wpzoom-ai-connect/reviews/#new-post';
 	const HELP_URL   = 'https://wordpress.org/support/plugin/wpzoom-ai-connect/';
 
-	/** The notice picked for this screen: '' or array( 'id' => 'setup'|'review', 'variant' => string ). */
+	/**
+	 * The notice picked for this screen: '' or array( 'id' => 'setup'|'review', 'variant' => string ).
+	 *
+	 * @var array|string
+	 */
 	private static $notice = '';
 
+	/**
+	 * Hooks the notices into the admin.
+	 */
 	public static function init(): void {
 		add_action( 'admin_init', array( __CLASS__, 'remember_install' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'prepare' ) );
@@ -71,7 +81,13 @@ class WPZOOM_AI_Notices {
 		wp_enqueue_script( 'wpzoom-ai-notices', plugins_url( 'assets/admin/notices.js', WPZOOM_AI_CONNECT_FILE ), array(), WPZOOM_AI_CONNECT_VERSION, true );
 	}
 
-	/** @return array{id:string, variant:string}|string */
+	/**
+	 * The notice to show on this screen: its id and variant, or an empty string when there is none.
+	 *
+	 * @param bool $own_page Whether the reader is on the AI Connect screen.
+	 *
+	 * @return array{id:string, variant:string}|string
+	 */
 	private static function pick( bool $own_page ) {
 		$choices = self::choices();
 		// The stored last-call time answers most page loads without listing the connections.
@@ -99,7 +115,11 @@ class WPZOOM_AI_Notices {
 		return array( 'id' => 'setup', 'variant' => self::setup_variant( $connections ) );
 	}
 
-	/** Where setup stopped. Mirrors the checks on the AI Connect screen. */
+	/**
+	 * Where setup stopped. Mirrors the checks on the AI Connect screen.
+	 *
+	 * @param array $connections The connections.
+	 */
 	private static function setup_variant( array $connections ): string {
 		if ( $connections ) {
 			return 'add_app';
@@ -117,6 +137,9 @@ class WPZOOM_AI_Notices {
 		return 'connect';
 	}
 
+	/**
+	 * The current user's saved notice choices.
+	 */
 	private static function choices(): array {
 		$saved = get_user_meta( get_current_user_id(), self::USER_META, true );
 		return is_array( $saved ) ? $saved : array();
@@ -124,7 +147,12 @@ class WPZOOM_AI_Notices {
 
 	/* ---------- the notices ---------- */
 
-	/** A link that records the choice (admin-post), then comes back here or goes on to wordpress.org. */
+	/**
+	 * A link that records the choice (admin-post), then comes back here or goes on to wordpress.org.
+	 *
+	 * @param string $notice The notice id.
+	 * @param string $choice The choice to record.
+	 */
 	private static function action_url( string $notice, string $choice ): string {
 		return wp_nonce_url(
 			add_query_arg( array( 'action' => self::ACTION, 'notice' => $notice, 'choice' => $choice ), admin_url( 'admin-post.php' ) ),
@@ -132,6 +160,9 @@ class WPZOOM_AI_Notices {
 		);
 	}
 
+	/**
+	 * Prints the notice picked for this screen, if any.
+	 */
 	public static function render(): void {
 		if ( ! is_array( self::$notice ) ) {
 			return;
@@ -193,6 +224,13 @@ class WPZOOM_AI_Notices {
 	/**
 	 * One notice. $actions: list of [label, url, style ('primary', '' for a plain button, 'link'), opens elsewhere?].
 	 * An action that opens elsewhere and records a choice (the review link) is a new tab through admin-post.
+	 *
+	 * @param string $id The notice id.
+	 * @param string $close_url The address that records closing the notice.
+	 * @param string $title The title.
+	 * @param string $text The notice text.
+	 * @param array  $actions Buttons, each a list of label, URL and style.
+	 * @param string $help Help text shown under the notice.
 	 */
 	private static function box( string $id, string $close_url, string $title, string $text, array $actions, string $help ): void {
 		?>
@@ -234,7 +272,7 @@ class WPZOOM_AI_Notices {
 		}
 		update_user_meta( get_current_user_id(), self::USER_META, $choices );
 
-		if ( isset( $_GET['js'] ) ) { // the notice's script already hid it
+		if ( isset( $_GET['js'] ) ) { // the notice's script already hid it.
 			status_header( 204 );
 			exit;
 		}
@@ -247,6 +285,11 @@ class WPZOOM_AI_Notices {
 		exit;
 	}
 
+	/**
+	 * Lets wp_safe_redirect() send the reader to wordpress.org (the review page).
+	 *
+	 * @param array $hosts Allowed redirect hosts.
+	 */
 	public static function allow_wordpress_org( array $hosts ): array {
 		$hosts[] = 'wordpress.org';
 		return $hosts;

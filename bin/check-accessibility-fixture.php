@@ -2,15 +2,32 @@
 /**
  * Runs the accessibility checks on tests/accessibility-fixture.html and compares the counts with the ones the fixture
  * states. No WordPress needed: analyze() takes HTML. Usage: php bin/check-accessibility-fixture.php (exit 1 on a mismatch).
+ *
+ * @package WPZOOM_AI_Connect
  */
+
 define( 'ABSPATH', dirname( __DIR__ ) . '/' );
 // The messages are translatable; without WordPress they stay in English.
 if ( ! function_exists( '__' ) ) {
+	/**
+	 * Stand-in for the WordPress translation function, so the fixture runs without WordPress.
+	 *
+	 * @param string $text The text.
+	 * @param string $domain Text domain.
+	 */
 	function __( $text, $domain = 'default' ) {
 		return $text;
 	}
 }
 if ( ! function_exists( '_n' ) ) {
+	/**
+	 * Stand-in for the WordPress plural translation function, so the fixture runs without WordPress.
+	 *
+	 * @param string $single The singular form.
+	 * @param string $plural The plural form.
+	 * @param int    $number The number.
+	 * @param string $domain Text domain.
+	 */
 	function _n( $single, $plural, $number, $domain = 'default' ) {
 		return 1 === (int) $number ? $single : $plural;
 	}
