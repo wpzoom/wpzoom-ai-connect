@@ -18,6 +18,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * The setup-help and review notices shown to administrators in the dashboard.
+ */
 class WPZOOM_AI_Notices {
 
 	/** When the plugin was activated, or first loaded in wp-admin for sites that had it before (the deactivation survey reads it). */
@@ -32,6 +35,9 @@ class WPZOOM_AI_Notices {
 	/** Whether the review request shows on this screen. */
 	private static $show = false;
 
+	/**
+	 * Hooks the notices into the admin.
+	 */
 	public static function init(): void {
 		add_action( 'admin_init', array( __CLASS__, 'remember_install' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'prepare' ) );
@@ -74,6 +80,9 @@ class WPZOOM_AI_Notices {
 		wp_enqueue_script( 'wpzoom-ai-notices', plugins_url( 'assets/admin/notices.js', WPZOOM_AI_CONNECT_FILE ), array(), WPZOOM_AI_CONNECT_VERSION, true );
 	}
 
+	/**
+	 * The current user's saved notice choices.
+	 */
 	private static function choices(): array {
 		$saved = get_user_meta( get_current_user_id(), self::USER_META, true );
 		return is_array( $saved ) ? $saved : array();
@@ -96,6 +105,9 @@ class WPZOOM_AI_Notices {
 		);
 	}
 
+	/**
+	 * Prints the notice picked for this screen, if any.
+	 */
 	public static function render(): void {
 		if ( ! self::$show ) {
 			return;
@@ -130,7 +142,7 @@ class WPZOOM_AI_Notices {
 		$choice = isset( $_GET['choice'] ) ? sanitize_key( wp_unslash( $_GET['choice'] ) ) : '';
 		self::mark_done();
 
-		if ( isset( $_GET['js'] ) ) { // the notice's script already hid it
+		if ( isset( $_GET['js'] ) ) { // the notice's script already hid it.
 			status_header( 204 );
 			exit;
 		}
@@ -143,6 +155,11 @@ class WPZOOM_AI_Notices {
 		exit;
 	}
 
+	/**
+	 * Lets wp_safe_redirect() send the reader to wordpress.org (the review page).
+	 *
+	 * @param array $hosts Allowed redirect hosts.
+	 */
 	public static function allow_wordpress_org( array $hosts ): array {
 		$hosts[] = 'wordpress.org';
 		return $hosts;

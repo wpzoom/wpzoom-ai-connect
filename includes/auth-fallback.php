@@ -17,6 +17,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Fills PHP_AUTH_USER and PHP_AUTH_PW from the Authorization header when the server did not, so Application Passwords work on hosts that strip them.
+ */
 function wpzoom_ai_connect_populate_auth_fallback() {
 	if ( isset( $_SERVER['PHP_AUTH_USER'] ) || isset( $_SERVER['PHP_AUTH_PW'] ) ) {
 		return;
@@ -28,7 +31,7 @@ function wpzoom_ai_connect_populate_auth_fallback() {
 	if ( '' === $header || 0 !== stripos( $header, 'Basic ' ) ) {
 		return;
 	}
-	$decoded = base64_decode( trim( substr( $header, 6 ) ), true );
+	$decoded = base64_decode( trim( substr( $header, 6 ) ), true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Decodes the Basic credentials of an HTTP Authorization header, which are base64 by definition.
 	if ( false === $decoded || false === strpos( $decoded, ':' ) ) {
 		return;
 	}

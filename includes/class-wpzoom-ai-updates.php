@@ -20,6 +20,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Lists the theme and plugin updates that are available.
+ */
 class WPZOOM_AI_Updates {
 
 	/** Option the site owner uses to let the WPZOOM AI Connect connection install theme and plugin updates. Off by default. */
@@ -45,7 +48,12 @@ class WPZOOM_AI_Updates {
 		require_once ABSPATH . 'wp-admin/includes/theme.php';
 	}
 
-	/** Asks WordPress.org and the premium update channels again (they cache for up to 12 hours), for what the user may update. */
+	/**
+	 * Asks WordPress.org and the premium update channels again (they cache for up to 12 hours), for what the user may update.
+	 *
+	 * @param bool $themes Whether to refresh theme updates.
+	 * @param bool $plugins Whether to refresh plugin updates.
+	 */
 	private static function refresh( bool $themes, bool $plugins ): void {
 		if ( $themes ) {
 			delete_site_transient( 'update_themes' );
@@ -57,6 +65,11 @@ class WPZOOM_AI_Updates {
 		}
 	}
 
+	/**
+	 * Where an update downloads from, in plain words.
+	 *
+	 * @param string $package The package address; empty when there is none.
+	 */
 	private static function source( string $package ): string {
 		if ( '' === $package ) {
 			return __( 'no download', 'wpzoom-ai-connect' );
@@ -65,7 +78,13 @@ class WPZOOM_AI_Updates {
 		return false !== strpos( $host, 'wordpress.org' ) ? 'WordPress.org' : $host;
 	}
 
-	/** Why an update without a download package cannot be installed, in plain words. */
+	/**
+	 * Why an update without a download package cannot be installed, in plain words.
+	 *
+	 * @param string $type plugin or theme.
+	 * @param string $name The name of the plugin or theme.
+	 * @param string $author The author of the plugin or theme.
+	 */
 	private static function no_package_reason( string $type, string $name, string $author ): string {
 		if ( 'theme' === $type && false !== stripos( $author, 'wpzoom' ) && class_exists( 'WPZOOM_AI_Diagnostics' ) ) {
 			$license = WPZOOM_AI_Diagnostics::license_status();
@@ -97,7 +116,11 @@ class WPZOOM_AI_Updates {
 		return $out;
 	}
 
-	/** @return array{0: array, 1: array} themes and plugins with the update data WordPress has. */
+	/**
+	 * The available updates, as WordPress holds them.
+	 *
+	 * @return array{0: array, 1: array} Themes and plugins with the update data WordPress has.
+	 */
 	private static function items(): array {
 		$theme_updates  = get_site_transient( 'update_themes' );
 		$plugin_updates = get_site_transient( 'update_plugins' );
@@ -126,8 +149,8 @@ class WPZOOM_AI_Updates {
 
 		$plugins = array();
 		foreach ( get_plugins() as $file => $data ) {
-			$u        = isset( $plugin_updates->response[ $file ] ) ? (array) $plugin_updates->response[ $file ] : null;
-			$update   = $u ? array(
+			$u         = isset( $plugin_updates->response[ $file ] ) ? (array) $plugin_updates->response[ $file ] : null;
+			$update    = $u ? array(
 				'new_version'  => (string) ( $u['new_version'] ?? '' ),
 				'download'     => ! empty( $u['package'] ),
 				'source'       => self::source( (string) ( $u['package'] ?? '' ) ),
@@ -147,7 +170,11 @@ class WPZOOM_AI_Updates {
 		return array( $themes, $plugins );
 	}
 
-	/** wpzoom/list-updates */
+	/**
+	 * Ability wpzoom/list-updates
+	 *
+	 * @param array $in The ability input.
+	 */
 	public static function all( array $in = array() ) {
 		self::load_admin();
 		$can_themes  = current_user_can( 'update_themes' );
@@ -156,8 +183,8 @@ class WPZOOM_AI_Updates {
 			self::refresh( $can_themes, $can_plugins );
 		}
 		list( $themes, $plugins ) = self::items();
-		$all     = ! empty( $in['include_all'] );
-		$pending = array();
+		$all                      = ! empty( $in['include_all'] );
+		$pending                  = array();
 		foreach ( array_merge( $can_themes ? $themes : array(), $can_plugins ? $plugins : array() ) as $item ) {
 			if ( ! $item['update'] && ! $all && ! ( 'theme' === $item['type'] && ( $item['active'] || $item['parent'] ) ) ) {
 				continue;
@@ -184,7 +211,15 @@ class WPZOOM_AI_Updates {
 				break;
 			}
 		}
-		$count = count( array_filter( $pending, static function ( $i ) { return ! empty( $i['update'] ); } ) );
+		$count            = count(
+			array_filter(
+				$pending,
+				static function ( $i ) {
+					return ! empty( $i['update'] );
+				}
+			)
+		);
+		$plugin_transient = get_site_transient( 'update_plugins' );
 		return array(
 			'wordpress'       => array( 'version' => get_bloginfo( 'version' ), 'update' => $latest, 'note' => $latest ? __( 'WordPress itself is updated in Dashboard → Updates.', 'wpzoom-ai-connect' ) : __( 'Up to date.', 'wpzoom-ai-connect' ) ),
 			'php'             => PHP_VERSION,
@@ -426,7 +461,7 @@ class WPZOOM_AI_Updates {
 	public static function outdated(): array {
 		self::load_admin();
 		list( $themes, $plugins ) = self::items();
-		$out = array();
+		$out                      = array();
 		foreach ( array_merge( $themes, $plugins ) as $item ) {
 			$used = 'theme' === $item['type'] ? ( $item['active'] || $item['parent'] ) : $item['active'];
 			if ( $used && $item['update'] ) {

@@ -15,11 +15,21 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Clears page caches after the connection changes the site.
+ */
 class WPZOOM_AI_Cache {
 
-	/** Whether this request already cleared the caches. */
+	/**
+	 * Whether this request already cleared the caches.
+	 *
+	 * @var bool
+	 */
 	private static $cleared = false;
 
+	/**
+	 * Hooks the cache clearing after write requests.
+	 */
 	public static function init() {
 		add_filter( 'rest_post_dispatch', array( __CLASS__, 'after_rest_write' ), 10, 3 );
 	}
@@ -29,7 +39,13 @@ class WPZOOM_AI_Cache {
 		return WPZOOM_AI_Scope::is_connector_request();
 	}
 
-	/** After a successful POST, PUT, PATCH or DELETE from the connector, clears the caches once. */
+	/**
+	 * After a successful POST, PUT, PATCH or DELETE from the connector, clears the caches once.
+	 *
+	 * @param mixed           $response The REST response.
+	 * @param WP_REST_Server  $server The REST server.
+	 * @param WP_REST_Request $request The request.
+	 */
 	public static function after_rest_write( $response, $server, $request ) {
 		if ( self::$cleared || ! ( $request instanceof WP_REST_Request ) || 'GET' === $request->get_method() || 'HEAD' === $request->get_method() ) {
 			return $response;
@@ -59,36 +75,48 @@ class WPZOOM_AI_Cache {
 			try {
 				$work();
 				$done[] = $name;
-			} catch ( \Throwable $e ) {
-				// one cache failing does not stop the others
+			} catch ( \Throwable $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- Deliberately empty: the comment inside says why.
+				// one cache failing does not stop the others.
 			}
 		};
 
 		if ( function_exists( 'rocket_clean_domain' ) ) {
-			$try( 'WP Rocket', static function () {
-				rocket_clean_domain();
-				if ( function_exists( 'rocket_clean_minify' ) ) {
-					rocket_clean_minify();
+			$try(
+				'WP Rocket',
+				static function () {
+					rocket_clean_domain();
+					if ( function_exists( 'rocket_clean_minify' ) ) {
+						rocket_clean_minify();
+					}
 				}
-			} );
+			);
 		}
 		if ( defined( 'LSCWP_V' ) || class_exists( 'LiteSpeed\Core' ) ) {
-			$try( 'LiteSpeed Cache', static function () {
-				do_action( 'litespeed_purge_all' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- LiteSpeed Cache's own hook.
-			} );
+			$try(
+				'LiteSpeed Cache',
+				static function () {
+					do_action( 'litespeed_purge_all' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- LiteSpeed Cache's own hook.
+				}
+			);
 		}
 		if ( function_exists( 'w3tc_flush_all' ) ) {
 			$try( 'W3 Total Cache', 'w3tc_flush_all' );
 		}
 		if ( function_exists( 'wp_cache_clear_cache' ) ) {
-			$try( 'WP Super Cache', static function () {
-				wp_cache_clear_cache( get_current_blog_id() );
-			} );
+			$try(
+				'WP Super Cache',
+				static function () {
+					wp_cache_clear_cache( get_current_blog_id() );
+				}
+			);
 		}
 		if ( class_exists( 'WpFastestCache' ) ) {
-			$try( 'WP Fastest Cache', static function () {
-				do_action( 'wpfc_clear_all_cache', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WP Fastest Cache's own hook.
-			} );
+			$try(
+				'WP Fastest Cache',
+				static function () {
+					do_action( 'wpfc_clear_all_cache', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WP Fastest Cache's own hook.
+				}
+			);
 		}
 		if ( function_exists( 'sg_cachepress_purge_everything' ) ) {
 			$try( 'SiteGround', 'sg_cachepress_purge_everything' );
@@ -96,51 +124,72 @@ class WPZOOM_AI_Cache {
 			$try( 'SiteGround', 'sg_cachepress_purge_cache' );
 		}
 		if ( class_exists( 'Breeze_PurgeCache' ) || defined( 'BREEZE_VERSION' ) ) {
-			$try( 'Breeze', static function () {
-				do_action( 'breeze_clear_all_cache' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Breeze's own hook.
-			} );
+			$try(
+				'Breeze',
+				static function () {
+					do_action( 'breeze_clear_all_cache' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Breeze's own hook.
+				}
+			);
 		}
 		if ( defined( 'WPHB_VERSION' ) ) {
-			$try( 'Hummingbird', static function () {
-				do_action( 'wphb_clear_page_cache' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Hummingbird's own hook.
-			} );
+			$try(
+				'Hummingbird',
+				static function () {
+					do_action( 'wphb_clear_page_cache' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Hummingbird's own hook.
+				}
+			);
 		}
 		if ( defined( 'NGINX_HELPER_BASEPATH' ) || class_exists( 'Nginx_Helper' ) ) {
-			$try( 'Nginx Helper', static function () {
-				do_action( 'rt_nginx_helper_purge_all' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Nginx Helper's own hook.
-			} );
+			$try(
+				'Nginx Helper',
+				static function () {
+					do_action( 'rt_nginx_helper_purge_all' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Nginx Helper's own hook.
+				}
+			);
 		}
 		if ( class_exists( 'Cache_Enabler' ) ) {
-			$try( 'Cache Enabler', static function () {
-				do_action( 'cache_enabler_clear_complete_cache' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Cache Enabler's own hook.
-			} );
+			$try(
+				'Cache Enabler',
+				static function () {
+					do_action( 'cache_enabler_clear_complete_cache' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Cache Enabler's own hook.
+				}
+			);
 		}
 		if ( class_exists( 'autoptimizeCache' ) && method_exists( 'autoptimizeCache', 'clearall' ) ) {
 			$try( 'Autoptimize', array( 'autoptimizeCache', 'clearall' ) );
 		}
 		if ( class_exists( 'WpeCommon' ) ) {
-			$try( 'WP Engine', static function () {
-				if ( method_exists( 'WpeCommon', 'purge_memcached' ) ) {
-					WpeCommon::purge_memcached();
+			$try(
+				'WP Engine',
+				static function () {
+					if ( method_exists( 'WpeCommon', 'purge_memcached' ) ) {
+						WpeCommon::purge_memcached();
+					}
+					if ( method_exists( 'WpeCommon', 'purge_varnish_cache' ) ) {
+						WpeCommon::purge_varnish_cache();
+					}
 				}
-				if ( method_exists( 'WpeCommon', 'purge_varnish_cache' ) ) {
-					WpeCommon::purge_varnish_cache();
-				}
-			} );
+			);
 		}
 		global $kinsta_cache;
 		if ( is_object( $kinsta_cache ) && isset( $kinsta_cache->kinsta_cache_purge ) && method_exists( $kinsta_cache->kinsta_cache_purge, 'purge_complete_caches' ) ) {
-			$try( 'Kinsta', static function () use ( $kinsta_cache ) {
-				$kinsta_cache->kinsta_cache_purge->purge_complete_caches();
-			} );
+			$try(
+				'Kinsta',
+				static function () use ( $kinsta_cache ) {
+					$kinsta_cache->kinsta_cache_purge->purge_complete_caches();
+				}
+			);
 		}
 		if ( class_exists( 'Swift_Performance_Cache' ) && method_exists( 'Swift_Performance_Cache', 'clear_all_cache' ) ) {
 			$try( 'Swift Performance', array( 'Swift_Performance_Cache', 'clear_all_cache' ) );
 		}
 		if ( $elementor_css && class_exists( '\Elementor\Plugin' ) && isset( \Elementor\Plugin::$instance->files_manager ) ) {
-			$try( 'Elementor CSS', static function () {
-				\Elementor\Plugin::$instance->files_manager->clear_cache();
-			} );
+			$try(
+				'Elementor CSS',
+				static function () {
+					\Elementor\Plugin::$instance->files_manager->clear_cache();
+				}
+			);
 		}
 
 		/** Fires after AI Connect cleared the caches it knows, for other caches to clear themselves. */
@@ -148,7 +197,11 @@ class WPZOOM_AI_Cache {
 		return $done;
 	}
 
-	/** The wpzoom/clear-cache ability. */
+	/**
+	 * The wpzoom/clear-cache ability.
+	 *
+	 * @param array $in The ability input.
+	 */
 	public static function ability( array $in = array() ): array {
 		$cleared = self::clear( ! empty( $in['elementor_css'] ) );
 		return array(

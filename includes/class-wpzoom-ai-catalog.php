@@ -20,6 +20,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * The catalog of ready-made page sections, fetched from the WPZOOM service and cached.
+ */
 class WPZOOM_AI_Catalog {
 
 	const META_TRANSIENT = 'wpzoom_ai_catalog_meta';
@@ -53,15 +56,25 @@ class WPZOOM_AI_Catalog {
 		'pill'    => '999px',
 	);
 
-	/** @var array|null [ 'version' => ..., 'sections' => id => meta ] */
+	/**
+	 * [ 'version' => ..., 'sections' => id => meta ].
+	 *
+	 * @var array|null
+	 */
 	private static $meta = null;
 
-	/** @var string Error code of the last failed catalog request ('' when it worked). */
+	/**
+	 * Error code of the last failed catalog request ('' when it worked).
+	 *
+	 * @var string
+	 */
 	private static $error = '';
 
-	/* ------------------------------------------------------------------
+	/*
+	 * ------------------------------------------------------------------
 	 * Proxy identity
-	 * ---------------------------------------------------------------- */
+	 * ----------------------------------------------------------------
+	 */
 
 	/**
 	 * Proxy REST base, e.g. https://ai.wpzoom.com/wp-json/services/v1.
@@ -104,7 +117,11 @@ class WPZOOM_AI_Catalog {
 		return (string) apply_filters( 'wpzoom_ai_connect_ai_token', $token );
 	}
 
-	/** A service URL with the identification query args the proxy reads. */
+	/**
+	 * A service URL with the identification query args the proxy reads.
+	 *
+	 * @param string $service The service path.
+	 */
 	private static function endpoint( $service ) {
 		return add_query_arg(
 			array(
@@ -123,6 +140,11 @@ class WPZOOM_AI_Catalog {
 		return (string) get_option( self::SITE_KEY_OPTION, '' );
 	}
 
+	/**
+	 * Whether this site holds a registration key for the section catalog.
+	 *
+	 * @return bool True when a registration key is stored.
+	 */
 	public static function is_connected() {
 		return '' !== self::site_key();
 	}
@@ -173,9 +195,11 @@ class WPZOOM_AI_Catalog {
 		return 'inspiro-lite' === get_template();
 	}
 
-	/* ------------------------------------------------------------------
+	/*
+	 * ------------------------------------------------------------------
 	 * Email connection (/ai-connect, /ai-verify)
-	 * ---------------------------------------------------------------- */
+	 * ----------------------------------------------------------------
+	 */
 
 	/**
 	 * Registers this site and email with the proxy. The proxy answers `pending` when a 6-digit code was emailed
@@ -183,6 +207,7 @@ class WPZOOM_AI_Catalog {
 	 *
 	 * @param string $email   User email.
 	 * @param bool   $consent Whether the user agreed to receive the code and occasional WPZOOM emails.
+	 *
 	 * @return array|WP_Error [ 'pending' => bool, 'email' => string ]
 	 */
 	public static function connect( $email, $consent = false ) {
@@ -228,6 +253,7 @@ class WPZOOM_AI_Catalog {
 	 * Confirms the emailed 6-digit code and stores the released site key.
 	 *
 	 * @param string $code The code.
+	 *
 	 * @return array|WP_Error [ 'email' => string ]
 	 */
 	public static function verify( $code ) {
@@ -252,6 +278,12 @@ class WPZOOM_AI_Catalog {
 		return array( 'email' => self::connected_email() );
 	}
 
+	/**
+	 * Saves the registration key and email the catalog service returned.
+	 *
+	 * @param string $site_key The registration key.
+	 * @param string $email The email address of the registration.
+	 */
 	private static function store_registration( $site_key, $email ) {
 		update_option( self::SITE_KEY_OPTION, sanitize_text_field( $site_key ), false );
 		update_option( self::EMAIL_OPTION, sanitize_email( $email ), false );
@@ -262,9 +294,11 @@ class WPZOOM_AI_Catalog {
 		self::$error = '';
 	}
 
-	/* ------------------------------------------------------------------
+	/*
+	 * ------------------------------------------------------------------
 	 * Catalog
-	 * ---------------------------------------------------------------- */
+	 * ----------------------------------------------------------------
+	 */
 
 	/**
 	 * Versioned blocks this WordPress registers (sections needing others are never offered).
@@ -366,6 +400,7 @@ class WPZOOM_AI_Catalog {
 	 * One section's metadata.
 	 *
 	 * @param string $id Section id.
+	 *
 	 * @return array|null
 	 */
 	public static function get( $id ) {
@@ -378,6 +413,7 @@ class WPZOOM_AI_Catalog {
 	 * for the missing ones.
 	 *
 	 * @param string[] $ids Section ids.
+	 *
 	 * @return array id => section (unknown ids are left out)
 	 */
 	public static function sections( array $ids ) {
@@ -424,6 +460,7 @@ class WPZOOM_AI_Catalog {
 	 *
 	 * @param string[] $ids    Section ids.
 	 * @param string[] $blocks Versioned blocks this site registers.
+	 *
 	 * @return array|WP_Error [ 'version' => string, 'sections' => array ]
 	 */
 	private static function request( array $ids, array $blocks ) {
@@ -477,9 +514,11 @@ class WPZOOM_AI_Catalog {
 		);
 	}
 
-	/* ------------------------------------------------------------------
+	/*
+	 * ------------------------------------------------------------------
 	 * Palette
-	 * ---------------------------------------------------------------- */
+	 * ----------------------------------------------------------------
+	 */
 
 	/**
 	 * Every palette role the sections use, derived from one accent.
@@ -487,6 +526,7 @@ class WPZOOM_AI_Catalog {
 	 * @param string $accent  Brand color.
 	 * @param string $dark    Dark ground/ink ('' = accent-tinted near-black).
 	 * @param string $surface Light tinted ground ('' = accent-tinted near-white).
+	 *
 	 * @return array role => hex
 	 */
 	public static function palette( $accent, $dark = '', $surface = '' ) {
@@ -506,6 +546,7 @@ class WPZOOM_AI_Catalog {
 	 * One button style for every button of the inserted sections.
 	 *
 	 * @param mixed $raw {shape, case, weight}.
+	 *
 	 * @return array{shape:string,case:string,weight:string}
 	 */
 	public static function button_style( $raw ) {
@@ -528,6 +569,7 @@ class WPZOOM_AI_Catalog {
 	 *
 	 * @param array $palette Role => hex.
 	 * @param array $buttons Button style, see button_style().
+	 *
 	 * @return string
 	 */
 	public static function css( array $palette, array $buttons = array() ) {
@@ -570,6 +612,7 @@ class WPZOOM_AI_Catalog {
 	 * @param string $a Color A.
 	 * @param string $b Color B.
 	 * @param float  $t Weight of B (0-1).
+	 *
 	 * @return string
 	 */
 	public static function mix( $a, $b, $t ) {
@@ -594,6 +637,7 @@ class WPZOOM_AI_Catalog {
 	 * Relative luminance of a hex color (0 dark … 255 light).
 	 *
 	 * @param string $hex Color.
+	 *
 	 * @return float
 	 */
 	public static function luminance( $hex ) {

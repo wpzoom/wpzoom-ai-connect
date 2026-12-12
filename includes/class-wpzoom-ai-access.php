@@ -17,6 +17,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Decides which administrators see AI Connect: every administrator, or only the ones chosen on the screen or in wp-config.php.
+ */
 class WPZOOM_AI_Access {
 
 	/** The chosen administrators' user IDs; empty means every administrator. */
@@ -46,13 +49,24 @@ class WPZOOM_AI_Access {
 		} else {
 			$ids = array_map( 'intval', (array) get_option( self::OPTION, array() ) );
 		}
-		$ids = array_values( array_unique( array_filter( $ids, static function ( $id ) {
-			return $id > 0 && user_can( $id, 'manage_options' );
-		} ) ) );
+		$ids = array_values(
+			array_unique(
+				array_filter(
+					$ids,
+					static function ( $id ) {
+						return $id > 0 && user_can( $id, 'manage_options' );
+					}
+				)
+			)
+		);
 		return $ids;
 	}
 
-	/** Whether a user (default: the current one) sees the AI Connect menu, screen, links and notices. */
+	/**
+	 * Whether a user (default: the current one) sees the AI Connect menu, screen, links and notices.
+	 *
+	 * @param int $user_id The user ID; 0 for the current user.
+	 */
 	public static function can_see( int $user_id = 0 ): bool {
 		$user_id = $user_id ? $user_id : get_current_user_id();
 		$can     = $user_id && user_can( $user_id, 'manage_options' );
@@ -82,9 +96,16 @@ class WPZOOM_AI_Access {
 		if ( $ids ) {
 			$ids[] = get_current_user_id();
 		}
-		$ids = array_values( array_unique( array_filter( $ids, static function ( $id ) {
-			return $id > 0 && user_can( $id, 'manage_options' );
-		} ) ) );
+		$ids = array_values(
+			array_unique(
+				array_filter(
+					$ids,
+					static function ( $id ) {
+						return $id > 0 && user_can( $id, 'manage_options' );
+					}
+				)
+			)
+		);
 		update_option( self::OPTION, $ids, false );
 	}
 
