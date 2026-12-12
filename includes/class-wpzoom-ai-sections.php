@@ -17,6 +17,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Inserts catalog sections into pages and prints their styles.
+ */
 class WPZOOM_AI_Sections {
 
 	/** Post meta: this page holds catalog sections (needs the stylesheet). */
@@ -86,12 +89,23 @@ class WPZOOM_AI_Sections {
 		'dm-sans' => '"DM Sans", sans-serif',
 	);
 
-	/** @var string[]|null */
+	/**
+	 * The ids of the sections the site has, loaded once per request.
+	 *
+	 * @var string[]|null
+	 */
 	private static $has = null;
 
-	/** @var array|null */
+	/**
+	 * The theme's color palette, loaded once per request.
+	 *
+	 * @var array|null
+	 */
 	private static $colors = null;
 
+	/**
+	 * Hooks the catalog sections' front-end and editor styles.
+	 */
 	public static function init() {
 		add_action( 'wp_head', array( __CLASS__, 'print_css' ), 101 );
 		// enqueue_block_assets, not enqueue_block_editor_assets: block themes render the editor in an iframe and
@@ -99,9 +113,11 @@ class WPZOOM_AI_Sections {
 		add_action( 'enqueue_block_assets', array( __CLASS__, 'enqueue_editor_css' ), 20 );
 	}
 
-	/* ------------------------------------------------------------------
+	/*
+	 * ------------------------------------------------------------------
 	 * Index
-	 * ---------------------------------------------------------------- */
+	 * ----------------------------------------------------------------
+	 */
 
 	/**
 	 * Every section with what the AI needs to pick one, as wpzoom/list-sections returns it.
@@ -163,7 +179,11 @@ class WPZOOM_AI_Sections {
 		return $has;
 	}
 
-	/** What a need means for the user, for "this section needs …" answers. */
+	/**
+	 * What a need means for the user, for "this section needs …" answers.
+	 *
+	 * @param string|array $need The need.
+	 */
 	public static function describe_need( $need ) {
 		switch ( $need ) {
 			case 'posts':
@@ -178,15 +198,18 @@ class WPZOOM_AI_Sections {
 		return (string) $need;
 	}
 
-	/* ------------------------------------------------------------------
+	/*
+	 * ------------------------------------------------------------------
 	 * Rendering
-	 * ---------------------------------------------------------------- */
+	 * ----------------------------------------------------------------
+	 */
 
 	/**
 	 * Renders sections with the demo's example copy, in the order given.
 	 *
 	 * @param string[] $ids       Section ids.
 	 * @param array    $headlines id => headline that replaces the heading when the field has room for it.
+	 *
 	 * @return array {
 	 *     @type array $markup       id => block markup, for the ids that rendered.
 	 *     @type array $skipped      id => reason, for the ids that did not.
@@ -288,6 +311,7 @@ class WPZOOM_AI_Sections {
 	 * The demo's original copy for a section's fields, in the shape the renderer expects.
 	 *
 	 * @param array $fields Catalog field definitions.
+	 *
 	 * @return array
 	 */
 	public static function example_content( array $fields ) {
@@ -358,9 +382,11 @@ class WPZOOM_AI_Sections {
 		return $forms ? (int) $forms[0] : 0;
 	}
 
-	/* ------------------------------------------------------------------
+	/*
+	 * ------------------------------------------------------------------
 	 * Images
-	 * ---------------------------------------------------------------- */
+	 * ----------------------------------------------------------------
+	 */
 
 	/**
 	 * Photo resolver for inserted sections: the site's own photos of the slot's orientation, cycling through the
@@ -463,6 +489,7 @@ class WPZOOM_AI_Sections {
 	 * Library once (never a hotlinked stock photo on a live page).
 	 *
 	 * @param string $orientation landscape|portrait|square.
+	 *
 	 * @return array|null { id, url }
 	 */
 	public static function placeholder( $orientation ) {
@@ -519,6 +546,7 @@ class WPZOOM_AI_Sections {
 	 * Draws the placeholder JPEG into a temporary file.
 	 *
 	 * @param string $orientation Orientation.
+	 *
 	 * @return string|false Path.
 	 */
 	private static function draw_placeholder( $orientation ) {
@@ -557,6 +585,7 @@ class WPZOOM_AI_Sections {
 	 * copy is reused when that plugin already made one.
 	 *
 	 * @param string $url Source URL on the demo server.
+	 *
 	 * @return array|null { id, url }
 	 */
 	public static function asset( $url ) {
@@ -592,9 +621,11 @@ class WPZOOM_AI_Sections {
 		);
 	}
 
-	/* ------------------------------------------------------------------
+	/*
+	 * ------------------------------------------------------------------
 	 * Palette and stylesheet
-	 * ---------------------------------------------------------------- */
+	 * ----------------------------------------------------------------
+	 */
 
 	/**
 	 * The two colors the sections are built from, read from the active theme.
@@ -688,7 +719,12 @@ class WPZOOM_AI_Sections {
 		return $out;
 	}
 
-	/** A theme.json color value as hex: a hex, or a var:preset|color|slug / var(--wp--preset--color--slug) reference. */
+	/**
+	 * A theme.json color value as hex: a hex, or a var:preset|color|slug / var(--wp--preset--color--slug) reference.
+	 *
+	 * @param mixed $value The theme.json color value.
+	 * @param array $palette The theme palette, slug => hex.
+	 */
 	private static function resolve_preset( $value, array $palette ) {
 		if ( ! is_string( $value ) || '' === $value ) {
 			return '';
@@ -772,6 +808,7 @@ class WPZOOM_AI_Sections {
 	 * section's `tertiary` panel or `x-small` padding would render as nothing.
 	 *
 	 * @param array $palette Role => hex.
+	 *
 	 * @return string
 	 */
 	private static function preset_css( array $palette ) {
@@ -843,9 +880,11 @@ class WPZOOM_AI_Sections {
 		return ( '' !== $vars ? '.iss-ai-cs{' . $vars . '}' : '' ) . $rules;
 	}
 
-	/* ------------------------------------------------------------------
+	/*
+	 * ------------------------------------------------------------------
 	 * Pages
-	 * ---------------------------------------------------------------- */
+	 * ----------------------------------------------------------------
+	 */
 
 	/**
 	 * Remembers that a page holds catalog sections, so it gets the stylesheet. With Starter Sites active its own
@@ -861,7 +900,11 @@ class WPZOOM_AI_Sections {
 		update_post_meta( (int) $post_id, self::PAGE_META_KEY, 1 );
 	}
 
-	/** Whether this plugin, not Starter Sites, styles the page. */
+	/**
+	 * Whether this plugin, not Starter Sites, styles the page.
+	 *
+	 * @param int $post_id The post ID.
+	 */
 	private static function styles_page( $post_id ) {
 		$post_id = (int) $post_id;
 		if ( ! $post_id || ! get_post_meta( $post_id, self::PAGE_META_KEY, true ) ) {
@@ -871,6 +914,9 @@ class WPZOOM_AI_Sections {
 		return ! ( class_exists( '\Inspiro\Starter_Sites\Ai\AiPageBuilder' ) && get_post_meta( $post_id, self::STARTER_SITES_META_KEY, true ) );
 	}
 
+	/**
+	 * Prints the catalog sections' CSS in the head of pages that use them.
+	 */
 	public static function print_css() {
 		if ( ! is_singular() || ! self::styles_page( get_queried_object_id() ) ) {
 			return;
@@ -878,6 +924,9 @@ class WPZOOM_AI_Sections {
 		echo "\n<style id=\"wpzoom-ai-catalog-css\">\n" . wp_strip_all_tags( self::css() ) . "\n</style>\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from hex colors and fixed rules.
 	}
 
+	/**
+	 * Adds the catalog sections' CSS to the block editor for pages that use them.
+	 */
 	public static function enqueue_editor_css() {
 		if ( ! is_admin() ) {
 			return;

@@ -11,6 +11,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Runs long tasks in the background through WP-Cron and keeps their progress for the AI to poll.
+ */
 class WPZOOM_AI_Jobs {
 
 	const HOOK       = 'wpzoom_ai_connect_run_job';
@@ -18,23 +21,45 @@ class WPZOOM_AI_Jobs {
 	const KEEP       = 30;
 	const STALE_SECS = 1800; // A running job with no update for 30 minutes is treated as dead.
 
-	/** @var array<string, callable> type => handler( array $args, callable $progress, array $job ): mixed|WP_Error */
+	/**
+	 * Callable> type => handler( array $args, callable $progress, array $job ): mixed|WP_Error.
+	 *
+	 * @var array<string,
+	 */
 	private static $handlers = array();
 
+	/**
+	 * Hooks the cron callback that runs queued jobs.
+	 */
 	public static function init(): void {
 		add_action( self::HOOK, array( __CLASS__, 'run' ) );
 	}
 
+	/**
+	 * Registers the function that runs jobs of one type.
+	 *
+	 * @param string   $type The job type.
+	 * @param callable $handler The function that runs the job.
+	 */
 	public static function register_handler( string $type, callable $handler ): void {
 		self::$handlers[ $type ] = $handler;
 	}
 
+	/**
+	 * The option name that stores a job's record.
+	 *
+	 * @param string $id The job id.
+	 */
 	private static function key( string $id ): string {
 		return 'wpzoom_ai_job_' . $id;
 	}
 
 	/**
 	 * Queues a job and asks WP-Cron to start it now.
+	 *
+	 * @param string $type The job type.
+	 * @param array  $args The job arguments.
+	 * @param string $title A short title for the job.
 	 *
 	 * @return array The job record (status "queued").
 	 */
@@ -73,18 +98,31 @@ class WPZOOM_AI_Jobs {
 		return $job;
 	}
 
+	/**
+	 * The stored record of a job, or null when there is none.
+	 *
+	 * @param string $id The job id.
+	 */
 	public static function get( string $id ): ?array {
 		$job = get_option( self::key( sanitize_key( $id ) ) );
 		return is_array( $job ) ? $job : null;
 	}
 
-	/** Only the user who started a job, or an administrator, may see it. */
+	/**
+	 * Only the user who started a job, or an administrator, may see it.
+	 *
+	 * @param array $job The job record.
+	 */
 	public static function can_view( array $job ): bool {
 		$owner = (int) ( $job['user_id'] ?? 0 );
 		return ( $owner && get_current_user_id() === $owner ) || current_user_can( 'manage_options' );
 	}
 
-	/** What an AI should see: everything except the internal args. */
+	/**
+	 * What an AI should see: everything except the internal args.
+	 *
+	 * @param array $job The job record.
+	 */
 	public static function describe( array $job ): array {
 		$out = $job;
 		unset( $out['args'], $out['user_id'] );
@@ -100,12 +138,21 @@ class WPZOOM_AI_Jobs {
 		return $out;
 	}
 
+	/**
+	 * Stores a job's record, stamped with the time.
+	 *
+	 * @param array $job The job record.
+	 */
 	private static function save( array $job ): void {
 		$job['updated'] = time();
 		update_option( self::key( $job['id'] ), $job, false );
 	}
 
-	/** Cron callback. */
+	/**
+	 * Cron callback.
+	 *
+	 * @param string $id The job id.
+	 */
 	public static function run( string $id ): void {
 		$job = self::get( $id );
 		if ( ! $job || 'queued' !== $job['status'] ) {

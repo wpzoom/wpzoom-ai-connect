@@ -11,6 +11,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Registers the "wpzoom" ability category, unless a WPZOOM theme already did.
+ */
 function wpzoom_ai_connect_register_categories() {
 	if ( wp_has_ability_category( 'wpzoom' ) ) {
 		return; // Registered by a WPZOOM theme (framework abilities).
@@ -25,6 +28,9 @@ function wpzoom_ai_connect_register_categories() {
 }
 add_action( 'wp_abilities_api_categories_init', 'wpzoom_ai_connect_register_categories' );
 
+/**
+ * Registers the core wpzoom/* abilities: theme settings, patterns, starter sites, sections and page building.
+ */
 function wpzoom_ai_connect_register_abilities() {
 	$any = array( 'string', 'number', 'integer', 'boolean', 'object', 'array', 'null' );
 
@@ -323,9 +329,10 @@ add_action( 'wp_abilities_api_init', 'wpzoom_ai_connect_register_abilities' );
  * Core validates a null input against the schema and rejects it ("not of type object").
  * For wpzoom abilities whose input is entirely optional, treat a missing input as valid.
  *
- * @param true|WP_Error $validity
- * @param mixed         $input
- * @param string        $name
+ * @param true|WP_Error $validity The result of the schema check so far.
+ * @param mixed         $input    The input the ability received.
+ * @param string        $name     The ability name.
+ *
  * @return true|WP_Error
  */
 function wpzoom_ai_connect_allow_missing_input( $validity, $input, $name ) {

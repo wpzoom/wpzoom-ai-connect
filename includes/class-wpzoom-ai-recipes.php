@@ -14,15 +14,27 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Reads and edits the Recipe Card blocks of posts.
+ */
 class WPZOOM_AI_Recipes {
 
 	const BLOCK = 'wpzoom-recipe-card/block-recipe-card';
 
+	/**
+	 * The error returned when Recipe Card Blocks by WPZOOM is not active.
+	 *
+	 * @return WP_Error The error.
+	 */
 	private static function unavailable() {
 		return new WP_Error( 'wpzoom_no_recipes', __( 'Recipe cards are not available: install and activate Recipe Card Blocks by WPZOOM.', 'wpzoom-ai-connect' ) );
 	}
 
-	/** Plain text from a rich-text value: a string, or the editor's nested array of strings and elements. */
+	/**
+	 * Plain text from a rich-text value: a string, or the editor's nested array of strings and elements.
+	 *
+	 * @param mixed $value A string, or the editor's nested array of strings and elements.
+	 */
 	private static function flat( $value ): string {
 		if ( is_string( $value ) || is_numeric( $value ) ) {
 			return (string) $value;
@@ -36,7 +48,14 @@ class WPZOOM_AI_Recipes {
 		return '';
 	}
 
-	/** Every recipe block in a block list, depth first (recipes can sit inside columns or groups). */
+	/**
+	 * Every recipe block in a block list, depth first (recipes can sit inside columns or groups).
+	 *
+	 * @param array $blocks The parsed blocks.
+	 * @param array $found  The recipe blocks found so far, filled in by reference.
+	 *
+	 * @return array References to the recipe blocks.
+	 */
 	private static function &collect( array &$blocks, array &$found ) {
 		foreach ( $blocks as &$block ) {
 			if ( self::BLOCK === ( $block['blockName'] ?? '' ) ) {
@@ -49,6 +68,11 @@ class WPZOOM_AI_Recipes {
 		return $found;
 	}
 
+	/**
+	 * The short summary of a recipe block: name, times, servings and counts.
+	 *
+	 * @param array $a The recipe block attributes.
+	 */
 	private static function summary( array $a ): array {
 		$detail = static function ( string $label ) use ( $a ) {
 			foreach ( (array) ( $a['details'] ?? array() ) as $d ) {
@@ -67,6 +91,13 @@ class WPZOOM_AI_Recipes {
 		);
 	}
 
+	/**
+	 * Ingredients or steps as plain entries: a group heading or a line of text.
+	 *
+	 * @param array  $list The ingredients or steps.
+	 * @param string $text_key The key that holds the text.
+	 * @param string $json_key The key that holds the JSON form of the text.
+	 */
 	private static function items( array $list, string $text_key, string $json_key ): array {
 		$out = array();
 		foreach ( $list as $item ) {
@@ -76,6 +107,13 @@ class WPZOOM_AI_Recipes {
 		return $out;
 	}
 
+	/**
+	 * Ability wpzoom/list-recipes: the recipe cards found in posts and pages.
+	 *
+	 * @param array $in The ability input.
+	 *
+	 * @return array|WP_Error The recipes, or an error.
+	 */
 	public static function all( array $in = array() ) {
 		if ( ! WPZOOM_AI_Content::has_recipes() ) {
 			return self::unavailable();
@@ -119,7 +157,12 @@ class WPZOOM_AI_Recipes {
 		return array( 'total_posts' => $total, 'page' => $page, 'pages' => (int) ceil( $total / $per_page ), 'items' => $items );
 	}
 
-	/** The post and the parsed blocks with a reference to the wanted recipe block. */
+	/**
+	 * The post and the parsed blocks with a reference to the wanted recipe block.
+	 *
+	 * @param int $post_id The post ID.
+	 * @param int $index Which recipe block on the post, from 0.
+	 */
 	private static function locate( int $post_id, int $index ) {
 		if ( ! WPZOOM_AI_Content::has_recipes() ) {
 			return self::unavailable();
@@ -134,6 +177,13 @@ class WPZOOM_AI_Recipes {
 		return array( 'post' => $post, 'blocks' => parse_blocks( $post->post_content ) );
 	}
 
+	/**
+	 * Ability wpzoom/get-recipe: the full content of one recipe card.
+	 *
+	 * @param array $in The ability input.
+	 *
+	 * @return array|WP_Error The recipe, or an error.
+	 */
 	public static function get( array $in ) {
 		$index = (int) ( $in['index'] ?? 0 );
 		$found = self::locate( (int) ( $in['post_id'] ?? 0 ), $index );
@@ -172,7 +222,14 @@ class WPZOOM_AI_Recipes {
 		);
 	}
 
-	/** Ingredient or step entries in the block's format, from plain strings or { text } / { group } objects. */
+	/**
+	 * Ingredient or step entries in the block's format, from plain strings or { text } / { group } objects.
+	 *
+	 * @param array  $items Plain strings or entries with text.
+	 * @param string $text_key The key that holds the text.
+	 * @param string $json_key The key that holds the JSON form of the text.
+	 * @param string $prefix The key prefix.
+	 */
 	private static function to_items( array $items, string $text_key, string $json_key, string $prefix ): array {
 		$out = array();
 		$n   = 0;
@@ -191,7 +248,15 @@ class WPZOOM_AI_Recipes {
 		return $out;
 	}
 
-	/** Find/replace inside each ingredient or step (both the rich value and the JSON copy). */
+	/**
+	 * Find/replace inside each ingredient or step (both the rich value and the JSON copy).
+	 *
+	 * @param array  $list The ingredients or steps.
+	 * @param string $text_key The key that holds the text.
+	 * @param string $json_key The key that holds the JSON form of the text.
+	 * @param array  $edits Find and replace pairs.
+	 * @param int    &$hits Count of replacements made so far.
+	 */
 	private static function replace_in( array $list, string $text_key, string $json_key, array $edits, int &$hits ): array {
 		foreach ( $list as &$item ) {
 			foreach ( $edits as $edit ) {
@@ -214,6 +279,13 @@ class WPZOOM_AI_Recipes {
 		return $list;
 	}
 
+	/**
+	 * Ability wpzoom/update-recipe: changes fields of one recipe card and saves the post.
+	 *
+	 * @param array $in The ability input.
+	 *
+	 * @return array|WP_Error The saved recipe, or an error.
+	 */
 	public static function update( array $in ) {
 		$post_id = (int) ( $in['post_id'] ?? 0 );
 		$index   = (int) ( $in['index'] ?? 0 );

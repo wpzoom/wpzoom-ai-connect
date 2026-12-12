@@ -10,6 +10,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Registers the abilities for diagnostics, portfolio items, forms, recipes, Theme Options and post types.
+ */
 function wpzoom_ai_connect_register_more_abilities() {
 	$any    = array( 'string', 'number', 'integer', 'boolean', 'object', 'array', 'null' );
 	$object = array( 'type' => 'object', 'additionalProperties' => true );

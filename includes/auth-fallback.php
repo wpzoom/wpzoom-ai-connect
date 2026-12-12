@@ -17,6 +17,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Fills PHP_AUTH_USER and PHP_AUTH_PW from the Authorization header when the server did not, so Application Passwords work on hosts that strip them.
+ */
 function wpzoom_ai_connect_populate_auth_fallback() {
 	if ( isset( $_SERVER['PHP_AUTH_USER'] ) || isset( $_SERVER['PHP_AUTH_PW'] ) ) {
 		return;

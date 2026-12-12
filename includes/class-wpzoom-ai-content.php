@@ -10,18 +10,30 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Creates portfolio items, forms and recipe posts for the abilities, and the helpers they share.
+ */
 class WPZOOM_AI_Content {
 
 	/* ---------- availability ---------- */
 
+	/**
+	 * Whether the WPZOOM Portfolio post type exists.
+	 */
 	public static function has_portfolio(): bool {
 		return post_type_exists( 'portfolio_item' );
 	}
 
+	/**
+	 * Whether the WPZOOM Forms post type and schema exist.
+	 */
 	public static function has_forms(): bool {
 		return post_type_exists( 'wpzf-form' ) && ( class_exists( 'WPZOOM_Forms_Schema' ) || class_exists( '\WPZOOM\Forms_Pro\Schema' ) );
 	}
 
+	/**
+	 * Whether the Recipe Card block is registered.
+	 */
 	public static function has_recipes(): bool {
 		return WP_Block_Type_Registry::get_instance()->is_registered( 'wpzoom-recipe-card/block-recipe-card' );
 	}
@@ -30,6 +42,10 @@ class WPZOOM_AI_Content {
 
 	/**
 	 * Downloads an image URL into the Media Library and returns the attachment id.
+	 *
+	 * @param string $url The image address.
+	 * @param int    $post_id The post to attach the image to; 0 for none.
+	 * @param string $alt Alternative text.
 	 *
 	 * @return int|WP_Error
 	 */
@@ -52,7 +68,11 @@ class WPZOOM_AI_Content {
 		return (int) $id;
 	}
 
-	/** Plain text or simple HTML to block markup: one paragraph block per paragraph. */
+	/**
+	 * Plain text or simple HTML to block markup: one paragraph block per paragraph.
+	 *
+	 * @param string $text The text.
+	 */
 	public static function to_blocks( string $text ): string {
 		$text = trim( $text );
 		if ( '' === $text ) {
@@ -78,6 +98,11 @@ class WPZOOM_AI_Content {
 		return implode( "\n\n", $blocks );
 	}
 
+	/**
+	 * The id, title and the edit and view links of a post.
+	 *
+	 * @param int $id The post ID.
+	 */
 	private static function post_links( int $id ): array {
 		$post = get_post( $id );
 		return array(
@@ -89,6 +114,11 @@ class WPZOOM_AI_Content {
 		);
 	}
 
+	/**
+	 * A requested post status, or draft when it is not one this plugin allows.
+	 *
+	 * @param mixed $value The requested status.
+	 */
 	private static function status( $value ): string {
 		return in_array( $value, array( 'publish', 'draft', 'pending', 'private' ), true ) ? $value : 'draft';
 	}
@@ -97,6 +127,8 @@ class WPZOOM_AI_Content {
 	 * Whether the current user may create posts of this type, by the type's own capabilities (a custom post type
 	 * can map them to anything). A type that is not registered falls back to edit_posts, so the ability itself can
 	 * explain which plugin is missing. The connection also needs the site owner's choice for the type to allow it.
+	 *
+	 * @param string $post_type The post type.
 	 */
 	public static function can_create( string $post_type ): bool {
 		if ( ! WPZOOM_AI_Post_Types::may_write( $post_type ) ) {
@@ -106,7 +138,12 @@ class WPZOOM_AI_Content {
 		return $type ? current_user_can( $type->cap->create_posts ) : current_user_can( 'edit_posts' );
 	}
 
-	/** The status to save with: a user who cannot publish this type gets a draft; null when they cannot create it at all. */
+	/**
+	 * The status to save with: a user who cannot publish this type gets a draft; null when they cannot create it at all.
+	 *
+	 * @param string $post_type The post type.
+	 * @param string $status The requested status.
+	 */
 	private static function allowed_status( string $post_type, string $status ): ?string {
 		$type = get_post_type_object( $post_type );
 		if ( ! $type || ! current_user_can( $type->cap->create_posts ) ) {
@@ -120,6 +157,13 @@ class WPZOOM_AI_Content {
 
 	/* ---------- portfolio ---------- */
 
+	/**
+	 * Ability wpzoom/create-portfolio-item: creates a portfolio item.
+	 *
+	 * @param array $in The ability input.
+	 *
+	 * @return array|WP_Error The new post, or an error.
+	 */
 	public static function create_portfolio_item( array $in ) {
 		if ( ! self::has_portfolio() ) {
 			return new WP_Error( 'wpzoom_no_portfolio', __( 'Portfolio items are not available: install and activate the WPZOOM Portfolio plugin (or a WPZOOM theme with portfolio support).', 'wpzoom-ai-connect' ) );
@@ -199,6 +243,13 @@ class WPZOOM_AI_Content {
 
 	const FORM_FIELD_TYPES = array( 'text', 'name', 'email', 'tel', 'url', 'number', 'textarea', 'select', 'radio', 'checkboxes', 'checkbox', 'date', 'hidden', 'heading', 'paragraph', 'divider' );
 
+	/**
+	 * Ability wpzoom/create-form: creates a WPZOOM form.
+	 *
+	 * @param array $in The ability input.
+	 *
+	 * @return array|WP_Error The new form, or an error.
+	 */
 	public static function create_form( array $in ) {
 		if ( ! self::has_forms() ) {
 			return new WP_Error( 'wpzoom_no_forms', __( 'Forms are not available: install and activate the WPZOOM Forms plugin.', 'wpzoom-ai-connect' ) );
@@ -319,6 +370,13 @@ class WPZOOM_AI_Content {
 
 	/* ---------- recipes ---------- */
 
+	/**
+	 * Ability wpzoom/create-recipe: creates a post with a recipe card.
+	 *
+	 * @param array $in The ability input.
+	 *
+	 * @return array|WP_Error The new post, or an error.
+	 */
 	public static function create_recipe( array $in ) {
 		if ( ! self::has_recipes() ) {
 			return new WP_Error( 'wpzoom_no_recipes', __( 'Recipe cards are not available: install and activate Recipe Card Blocks by WPZOOM.', 'wpzoom-ai-connect' ) );

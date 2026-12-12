@@ -21,11 +21,18 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Checks a page for common accessibility problems and says where each one is fixed.
+ */
 class WPZOOM_AI_Accessibility {
 
 	const CHECKS = array( 'image_alt', 'link_text', 'heading_order', 'form_labels', 'page_language', 'iframe_title', 'color_contrast' );
 
-	/** A check's label in the findings. */
+	/**
+	 * A check's label in the findings.
+	 *
+	 * @param string $check The check id.
+	 */
 	private static function label( string $check ): string {
 		$labels = array(
 			'image_alt'      => __( 'Images without alt text', 'wpzoom-ai-connect' ),
@@ -39,7 +46,12 @@ class WPZOOM_AI_Accessibility {
 		return $labels[ $check ] ?? $check;
 	}
 
-	/** A check's count as a phrase for the summary, singular or plural. */
+	/**
+	 * A check's count as a phrase for the summary, singular or plural.
+	 *
+	 * @param string $check The check id.
+	 * @param int    $count How many were found.
+	 */
 	private static function phrase( string $check, int $count ): string {
 		switch ( $check ) {
 			case 'image_alt':
@@ -78,10 +90,18 @@ class WPZOOM_AI_Accessibility {
 	const RATIO_TEXT  = 4.5;
 	const RATIO_LARGE = 3.0;
 
-	/** What the checks know besides the HTML: post, partial. Empty when analyze() is given HTML alone. */
+	/**
+	 * What the checks know besides the HTML: post, partial. Empty when analyze() is given HTML alone.
+	 *
+	 * @var array
+	 */
 	private static $context = array();
 
-	/** Colors the page itself declares (palette slugs, the body's text and background), read from its CSS. */
+	/**
+	 * Colors the page itself declares (palette slugs, the body's text and background), read from its CSS.
+	 *
+	 * @var array
+	 */
 	private static $page_colors = array( 'palette' => array(), 'text' => '', 'background' => '' );
 
 	/** Text elements whose colors may be set on their block or a parent block. */
@@ -90,10 +110,11 @@ class WPZOOM_AI_Accessibility {
 	/* ---------- the ability ---------- */
 
 	/**
-	 * wpzoom/check-accessibility: fetches a published page as visitors get it and runs the checks.
+	 * Ability wpzoom/check-accessibility: fetches a published page as visitors get it and runs the checks.
 	 *
 	 * @param int|string $post_id The page to check.
 	 * @param string[]   $checks  Check names; all when empty.
+	 *
 	 * @return array|WP_Error
 	 */
 	public static function check( $post_id, array $checks = array() ) {
@@ -133,13 +154,17 @@ class WPZOOM_AI_Accessibility {
 		return $head + $result;
 	}
 
-	/** The page as a visitor gets it, or an error when the server cannot fetch it (loopback blocked, not 200, empty). */
+	/**
+	 * The page as a visitor gets it, or an error when the server cannot fetch it (loopback blocked, not 200, empty).
+	 *
+	 * @param WP_Post $post The post.
+	 */
 	private static function fetch( WP_Post $post ) {
 		// The query argument makes page caches (WP Rocket, LiteSpeed, SiteGround) serve a fresh copy.
 		$response = wp_safe_remote_get(
 			add_query_arg( 'wpzoom-ai-check', '1', get_permalink( $post ) ),
 			array(
-				'timeout'     => 25, // slow uncached pages still arrive; the ability is read-only and the AI waits anyway
+				'timeout'     => 25, // slow uncached pages still arrive; the ability is read-only and the AI waits anyway.
 				'redirection' => 3,
 				'user-agent'  => 'WPZOOM AI Connect/' . WPZOOM_AI_CONNECT_VERSION,
 			)
@@ -158,7 +183,11 @@ class WPZOOM_AI_Accessibility {
 		return $body;
 	}
 
-	/** The post content as WordPress renders it, for when the page itself cannot be fetched. */
+	/**
+	 * The post content as WordPress renders it, for when the page itself cannot be fetched.
+	 *
+	 * @param WP_Post $post The post.
+	 */
 	private static function content_page( WP_Post $post ): string {
 		$backup          = $GLOBALS['post'] ?? null;
 		$GLOBALS['post'] = $post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the_content filters read the global post; restored below.
@@ -177,6 +206,7 @@ class WPZOOM_AI_Accessibility {
 	 * @param string   $html    The page.
 	 * @param string[] $checks  Check names; all when empty.
 	 * @param array    $context Optional: post (WP_Post, for in_content and the right tool), partial (bool), url.
+	 *
 	 * @return array findings, passed, skipped, summary, note.
 	 */
 	public static function analyze( string $html, array $checks = array(), array $context = array() ): array {
@@ -225,7 +255,11 @@ class WPZOOM_AI_Accessibility {
 		);
 	}
 
-	/** The same element printed many times (a widget's repeated link) is one item with "repeats", so it does not crowd out the rest. */
+	/**
+	 * The same element printed many times (a widget's repeated link) is one item with "repeats", so it does not crowd out the rest.
+	 *
+	 * @param array $items The items found.
+	 */
 	private static function collapse( array $items ): array {
 		$unique = array();
 		foreach ( $items as $item ) {
@@ -239,6 +273,14 @@ class WPZOOM_AI_Accessibility {
 		return array_values( $unique );
 	}
 
+	/**
+	 * The findings as one sentence.
+	 *
+	 * @param array  $findings The findings.
+	 * @param array  $checks The checks to run.
+	 * @param array  $skipped The checks that could not run.
+	 * @param string $url The address of the page.
+	 */
 	private static function summary( array $findings, array $checks, array $skipped, string $url ): string {
 		if ( ! $findings ) {
 			$ran = count( $checks ) - count( array_unique( array_column( array_filter( $skipped, static function ( $s ) { return ! isset( $s['part'] ); } ), 'check' ) ) );
@@ -271,7 +313,11 @@ class WPZOOM_AI_Accessibility {
 			: $found . '.';
 	}
 
-	/** One DOMXPath over the page, with scripts, styles, noscript and templates removed. */
+	/**
+	 * One DOMXPath over the page, with scripts, styles, noscript and templates removed.
+	 *
+	 * @param string $html The page HTML.
+	 */
 	private static function parse( string $html ): DOMXPath {
 		$previous = libxml_use_internal_errors( true );
 		$document = new DOMDocument();
@@ -293,7 +339,11 @@ class WPZOOM_AI_Accessibility {
 
 	/* ---------- the seven checks ---------- */
 
-	/** image_alt: img with no alt attribute. alt="" (decorative), role presentation and tracking pixels pass. */
+	/**
+	 * The image_alt check: img with no alt attribute. alt="" (decorative), role presentation and tracking pixels pass.
+	 *
+	 * @param DOMXPath $xpath The page.
+	 */
 	private static function check_image_alt( DOMXPath $xpath ): array {
 		$items = array();
 		foreach ( $xpath->query( './/img', self::scope( $xpath ) ) as $img ) {
@@ -306,7 +356,7 @@ class WPZOOM_AI_Accessibility {
 			$width  = $img->getAttribute( 'width' );
 			$height = $img->getAttribute( 'height' );
 			if ( '' !== $width && '' !== $height && (int) $width <= 1 && (int) $height <= 1 ) {
-				continue; // a tracking pixel
+				continue; // a tracking pixel.
 			}
 			$src        = $img->getAttribute( 'src' ) ?: $img->getAttribute( 'data-src' );
 			$attachment = self::attachment_id( $img, $src );
@@ -326,7 +376,11 @@ class WPZOOM_AI_Accessibility {
 		return array( 'items' => $items );
 	}
 
-	/** link_text: links and buttons with no accessible name, or only "click here", "read more", "here", "link". Whole page. */
+	/**
+	 * The link_text check: links and buttons with no accessible name, or only "click here", "read more", "here", "link". Whole page.
+	 *
+	 * @param DOMXPath $xpath The page.
+	 */
 	private static function check_link_text( DOMXPath $xpath ): array {
 		$items = array();
 		foreach ( $xpath->query( '//body//a[@href] | //body//button' ) as $el ) {
@@ -353,7 +407,11 @@ class WPZOOM_AI_Accessibility {
 		return array( 'items' => $items );
 	}
 
-	/** heading_order: no h1 or more than one on the page, and a skipped level (h2 then h4) in the main content. */
+	/**
+	 * The heading_order check: no h1 or more than one on the page, and a skipped level (h2 then h4) in the main content.
+	 *
+	 * @param DOMXPath $xpath The page.
+	 */
 	private static function check_heading_order( DOMXPath $xpath ): array {
 		$items = array();
 		$scope = self::scope( $xpath );
@@ -399,7 +457,11 @@ class WPZOOM_AI_Accessibility {
 		return array( 'items' => $items );
 	}
 
-	/** form_labels: inputs, selects and textareas without a label, in the main content. */
+	/**
+	 * The form_labels check: inputs, selects and textareas without a label, in the main content.
+	 *
+	 * @param DOMXPath $xpath The page.
+	 */
 	private static function check_form_labels( DOMXPath $xpath ): array {
 		$items = array();
 		foreach ( $xpath->query( './/input | .//select | .//textarea', self::scope( $xpath ) ) as $field ) {
@@ -429,7 +491,11 @@ class WPZOOM_AI_Accessibility {
 		return array( 'items' => $items );
 	}
 
-	/** page_language: the html tag has no lang, or one that is not a language tag (en, en-US, pt-BR). */
+	/**
+	 * The page_language check: the html tag has no lang, or one that is not a language tag (en, en-US, pt-BR).
+	 *
+	 * @param DOMXPath $xpath The page.
+	 */
 	private static function check_page_language( DOMXPath $xpath ): array {
 		$html = $xpath->query( '/html' )->item( 0 );
 		$lang = $html instanceof DOMElement ? trim( $html->getAttribute( 'lang' ) ) : '';
@@ -449,7 +515,11 @@ class WPZOOM_AI_Accessibility {
 		);
 	}
 
-	/** iframe_title: iframes (YouTube, Vimeo, maps) without a title, in the main content. */
+	/**
+	 * The iframe_title check: iframes (YouTube, Vimeo, maps) without a title, in the main content.
+	 *
+	 * @param DOMXPath $xpath The page.
+	 */
 	private static function check_iframe_title( DOMXPath $xpath ): array {
 		$items = array();
 		foreach ( $xpath->query( './/iframe', self::scope( $xpath ) ) as $frame ) {
@@ -471,7 +541,11 @@ class WPZOOM_AI_Accessibility {
 		return array( 'items' => $items );
 	}
 
-	/** color_contrast: the theme's own text and background color settings, compared in pairs. */
+	/**
+	 * The color_contrast check: the theme's own text and background color settings, compared in pairs.
+	 *
+	 * @param DOMXPath $xpath The page.
+	 */
 	private static function check_color_contrast( DOMXPath $xpath ): array {
 		// The page's own text and background come from the CSS the page prints (theme.json styles, GeneratePress's and
 		// Astra's inline CSS). A stored setting is not used for them: a theme can keep a value it does not render
@@ -495,7 +569,7 @@ class WPZOOM_AI_Accessibility {
 			$pairs = self::block_theme_pairs( (array) wp_get_global_styles(), self::palette() );
 			$tool  = 'global_styles';
 		} elseif ( class_exists( 'WPZOOM_AI_Theme_Settings' ) ) {
-			$colors = WPZOOM_AI_Theme_Settings::colors(); // the Customizer's color settings on any theme that has them
+			$colors = WPZOOM_AI_Theme_Settings::colors(); // the Customizer's color settings on any theme that has them.
 			if ( $colors ) {
 				$pairs = self::framework_pairs( $colors, $root['background'] );
 				$tool  = 'theme_settings';
@@ -553,7 +627,9 @@ class WPZOOM_AI_Accessibility {
 	 * inline styles), with the colors it ends up with. Text that only uses the page's own colors is left to the theme
 	 * pairs. Text over an image or gradient (a Cover block, a background image) is listed as not compared.
 	 *
-	 * @param array $root The page's text and background colors.
+	 * @param DOMXPath $xpath The page.
+	 * @param array    $root The page's text and background colors.
+	 *
 	 * @return array [ pairs, not compared ]
 	 */
 	private static function content_pairs( DOMXPath $xpath, array $root ): array {
@@ -569,11 +645,11 @@ class WPZOOM_AI_Accessibility {
 			$text = self::color_from( $el, $scope, 'text' );
 			$back = self::color_from( $el, $scope, 'background' );
 			if ( ! $text['node'] && ! $back['node'] ) {
-				continue; // the page's own colors: the theme pairs cover them
+				continue; // the page's own colors: the theme pairs cover them.
 			}
 			$key = ( $text['node'] ? spl_object_id( $text['node'] ) : 0 ) . '-' . ( $back['node'] ? spl_object_id( $back['node'] ) : 0 );
 			if ( isset( $seen[ $key ] ) ) {
-				continue; // the same colored block again (list items, table cells)
+				continue; // the same colored block again (list items, table cells).
 			}
 			$seen[ $key ] = true;
 			if ( 'image' === $back['value'] ) {
@@ -607,6 +683,9 @@ class WPZOOM_AI_Accessibility {
 	/**
 	 * Elementor pairs under their threshold, as items. These are fixed in the Elementor editor: the Elementor tool
 	 * changes content, not colors, so edit_with is report.
+	 *
+	 * @param array $pairs The Elementor pairs.
+	 * @param array &$unknown Pairs whose colors could not be worked out, filled in.
 	 */
 	private static function elementor_items( array $pairs, array &$unknown ): array {
 		$items = array();
@@ -674,7 +753,12 @@ class WPZOOM_AI_Accessibility {
 		return $items;
 	}
 
-	/** The content pairs under their threshold, as items; pairs with colors that are not plain go to $unknown. */
+	/**
+	 * The content pairs under their threshold, as items; pairs with colors that are not plain go to $unknown.
+	 *
+	 * @param array $pairs The content pairs.
+	 * @param array &$unknown Pairs whose colors could not be worked out, filled in.
+	 */
 	private static function content_items( array $pairs, array &$unknown ): array {
 		$items = array();
 		foreach ( $pairs as $pair ) {
@@ -717,7 +801,10 @@ class WPZOOM_AI_Accessibility {
 	 * The color an element ends up with from its own block or the nearest parent block inside the content: an inline
 	 * style, else a has-{slug}-color / has-{slug}-background-color class. "image" for a background image or gradient.
 	 *
-	 * @param string $kind text or background.
+	 * @param DOMElement $el The element.
+	 * @param DOMNode    $scope Where to stop looking up the tree.
+	 * @param string     $kind text or background.
+	 *
 	 * @return array value, node (the element that sets it, null for the page's own), label (what to find in the content).
 	 */
 	private static function color_from( DOMElement $el, DOMNode $scope, string $kind ): array {
@@ -753,7 +840,11 @@ class WPZOOM_AI_Accessibility {
 		return array( 'value' => '', 'node' => null, 'label' => '' );
 	}
 
-	/** Whether an element holds text of its own (not only through child blocks that are checked themselves). */
+	/**
+	 * Whether an element holds text of its own (not only through child blocks that are checked themselves).
+	 *
+	 * @param DOMElement $el The element.
+	 */
 	private static function has_own_text( DOMElement $el ): bool {
 		foreach ( $el->childNodes as $child ) {
 			if ( XML_TEXT_NODE === $child->nodeType && '' !== trim( $child->nodeValue ) ) {
@@ -769,6 +860,8 @@ class WPZOOM_AI_Accessibility {
 	/**
 	 * The palette (--wp--preset--color--slug: value) and the body's text and background colors from the page's CSS,
 	 * which WordPress prints from theme.json on block themes and on classic themes that have one.
+	 *
+	 * @param string $css The theme CSS.
 	 */
 	public static function colors_from_css( string $css ): array {
 		$palette = array();
@@ -803,7 +896,12 @@ class WPZOOM_AI_Accessibility {
 		);
 	}
 
-	/** A palette reference (var:preset|color|x, var(--wp--preset--color--x) or any var(--x) the page defines) as its color; other values as they are. */
+	/**
+	 * A palette reference (var:preset|color|x, var(--wp--preset--color--x) or any var(--x) the page defines) as its color; other values as they are.
+	 *
+	 * @param string $value The color value.
+	 * @param array  $palette The palette, slug => color.
+	 */
 	private static function resolve_preset( string $value, array $palette ): string {
 		if ( preg_match( '/^var:preset\|color\|([a-z0-9-]+)$/i', $value, $m ) ) {
 			return $palette[ strtolower( $m[1] ) ] ?? $value;
@@ -919,19 +1017,19 @@ class WPZOOM_AI_Accessibility {
 		foreach ( $sections as $section ) {
 			foreach ( $section['texts'] ?? array() as $text ) {
 				if ( '' === trim( $text['value'] ) ) {
-					continue; // the theme's CSS default, not known here
+					continue; // the theme's CSS default, not known here.
 				}
 				$best = null;
 				foreach ( $section['backgrounds'] ?? array() as $bg ) {
 					if ( array_diff( $bg['tokens'], $text['tokens'] ) ) {
-						continue; // a more specific background (button background for a post title): not this text's
+						continue; // a more specific background (button background for a post title): not this text's.
 					}
 					if ( ! $best || count( $bg['tokens'] ) > count( $best['tokens'] ) ) {
 						$best = $bg;
 					}
 				}
 				if ( $best && '' === trim( $best['value'] ) ) {
-					$best = null; // a background left empty shows what is behind it
+					$best = null; // a background left empty shows what is behind it.
 				}
 				$own = preg_match( self::OWN_BACKDROP, $text['id'] . ' ' . $text['label'] . ' ' . $text['section_title'] );
 				$bg  = $best ?: ( $own ? null : $page );
@@ -1017,6 +1115,8 @@ class WPZOOM_AI_Accessibility {
 	/**
 	 * A plain color as [r, g, b] (0-255): #rgb, #rrggbb, #rrggbbff, rgb() and rgba() with alpha 1, white and black.
 	 * Null for anything semi-transparent, a gradient, a CSS variable or an empty value.
+	 *
+	 * @param string $value The value.
 	 */
 	public static function parse_color( string $value ): ?array {
 		$value = strtolower( trim( $value ) );
@@ -1041,7 +1141,11 @@ class WPZOOM_AI_Accessibility {
 		return null;
 	}
 
-	/** WCAG 2 relative luminance of [r, g, b]. */
+	/**
+	 * WCAG 2 relative luminance of [r, g, b].
+	 *
+	 * @param array $rgb Red, green and blue, 0-255.
+	 */
 	private static function luminance( array $rgb ): float {
 		$channel = static function ( int $value ): float {
 			$c = $value / 255;
@@ -1050,25 +1154,44 @@ class WPZOOM_AI_Accessibility {
 		return 0.2126 * $channel( $rgb[0] ) + 0.7152 * $channel( $rgb[1] ) + 0.0722 * $channel( $rgb[2] );
 	}
 
+	/**
+	 * The contrast ratio of two colors given as [r, g, b].
+	 *
+	 * @param array $a First color: red, green, blue.
+	 * @param array $b Second color: red, green, blue.
+	 */
 	private static function ratio_of( array $a, array $b ): float {
 		$la = self::luminance( $a );
 		$lb = self::luminance( $b );
 		return ( max( $la, $lb ) + 0.05 ) / ( min( $la, $lb ) + 0.05 );
 	}
 
-	/** The contrast ratio of two plain colors, or null when either is not plain. Compare it unrounded. */
+	/**
+	 * The contrast ratio of two plain colors, or null when either is not plain. Compare it unrounded.
+	 *
+	 * @param string $a First color.
+	 * @param string $b Second color.
+	 */
 	public static function contrast_ratio( string $a, string $b ): ?float {
 		$ca = self::parse_color( $a );
 		$cb = self::parse_color( $b );
 		return $ca && $cb ? self::ratio_of( $ca, $cb ) : null;
 	}
 
-	/** One decimal, rounded down, so a pair that fails never reads as reaching the threshold (#777 on white: 4.4:1). */
+	/**
+	 * One decimal, rounded down, so a pair that fails never reads as reaching the threshold (#777 on white: 4.4:1).
+	 *
+	 * @param float $ratio The contrast ratio.
+	 */
 	public static function format_ratio( float $ratio ): string {
 		return sprintf( '%.1f:1', floor( $ratio * 10 + 1e-9 ) / 10 );
 	}
 
-	/** The meaningful words of a setting id: color-footer-text-color → [footer]. */
+	/**
+	 * The meaningful words of a setting id: color-footer-text-color → [footer].
+	 *
+	 * @param string $id The setting id.
+	 */
 	private static function tokens( string $id ): array {
 		$words = preg_split( '/[^a-z0-9]+/', strtolower( $id ), -1, PREG_SPLIT_NO_EMPTY );
 		return array_values( array_diff( $words, self::GENERIC_WORDS ) );
@@ -1076,7 +1199,11 @@ class WPZOOM_AI_Accessibility {
 
 	/* ---------- where an element is, and which tool edits it ---------- */
 
-	/** The main content area: main, else #content, #primary or [role=main], else body. */
+	/**
+	 * The main content area: main, else #content, #primary or [role=main], else body.
+	 *
+	 * @param DOMXPath $xpath The page.
+	 */
 	private static function scope( DOMXPath $xpath ): DOMNode {
 		foreach ( array( '//main', "//*[@id='content' or @id='primary' or @role='main']", '//body' ) as $query ) {
 			$node = $xpath->query( $query )->item( 0 );
@@ -1087,7 +1214,11 @@ class WPZOOM_AI_Accessibility {
 		return $xpath->document->documentElement;
 	}
 
-	/** The element that holds the post's own content: .entry-content or .wp-block-post-content, else the main area. */
+	/**
+	 * The element that holds the post's own content: .entry-content or .wp-block-post-content, else the main area.
+	 *
+	 * @param DOMXPath $xpath The page.
+	 */
 	private static function content_root( DOMXPath $xpath ): DOMNode {
 		$scope = self::scope( $xpath );
 		$node  = $xpath->query( ".//*[contains(concat(' ', normalize-space(@class), ' '), ' entry-content ') or contains(concat(' ', normalize-space(@class), ' '), ' wp-block-post-content ')]", $scope )->item( 0 );
@@ -1095,10 +1226,13 @@ class WPZOOM_AI_Accessibility {
 	}
 
 	/**
-	 * in_content (the post's own content, changed with update_content) and edit_with: content, elementor, menu,
+	 * Where an item is fixed: in_content (the post's own content, changed with update_content) and edit_with: content, elementor, menu,
 	 * template (block-theme header and footer), or report (theme parts, widgets, patterns or plugin output these
 	 * tools cannot edit). An element counts as content only when it sits in the content area and one of the needles
 	 * (its src, href, text...) occurs in the post's content.
+	 *
+	 * @param DOMElement $el The element.
+	 * @param array      $needles Texts that mark where the post content ends.
 	 */
 	private static function placement( DOMElement $el, array $needles ): array {
 		$xpath = new DOMXPath( $el->ownerDocument );
@@ -1119,7 +1253,7 @@ class WPZOOM_AI_Accessibility {
 					return array( 'in_content' => true, 'edit_with' => 'content' );
 				}
 			}
-			return array( 'in_content' => false, 'edit_with' => 'report' ); // a pattern, shortcode or plugin output
+			return array( 'in_content' => false, 'edit_with' => 'report' ); // a pattern, shortcode or plugin output.
 		}
 		for ( $node = $el; $node instanceof DOMElement; $node = $node->parentNode ) {
 			$class = ' ' . $node->getAttribute( 'class' ) . ' ';
@@ -1154,7 +1288,12 @@ class WPZOOM_AI_Accessibility {
 		}
 	}
 
-	/** The common fields of an item: where, snippet, in_content, edit_with. */
+	/**
+	 * The common fields of an item: where, snippet, in_content, edit_with.
+	 *
+	 * @param DOMElement $el The element.
+	 * @param array      $place Where the item is edited, as placement() returns it.
+	 */
 	private static function item( DOMElement $el, array $place ): array {
 		return array(
 			'where'      => self::where( $el ),
@@ -1164,7 +1303,11 @@ class WPZOOM_AI_Accessibility {
 		);
 	}
 
-	/** A short CSS-like path a person can find in the inspector: up to four steps, from the nearest id or landmark. */
+	/**
+	 * A short CSS-like path a person can find in the inspector: up to four steps, from the nearest id or landmark.
+	 *
+	 * @param DOMElement $el The element.
+	 */
 	private static function where( DOMElement $el ): string {
 		$parts = array();
 		for ( $node = $el; $node instanceof DOMElement && count( $parts ) < 4; $node = $node->parentNode ) {
@@ -1185,6 +1328,11 @@ class WPZOOM_AI_Accessibility {
 		return implode( ' > ', $parts );
 	}
 
+	/**
+	 * The first class of an element that is stable from page to page, as a CSS selector.
+	 *
+	 * @param DOMElement $node The node.
+	 */
 	private static function first_class( DOMElement $node ): string {
 		foreach ( preg_split( '/\s+/', trim( $node->getAttribute( 'class' ) ), -1, PREG_SPLIT_NO_EMPTY ) as $class ) {
 			// Skip classes tied to an id or a state (post-182, wp-image-5, is-layout-flow): they change from page to page.
@@ -1195,7 +1343,11 @@ class WPZOOM_AI_Accessibility {
 		return '';
 	}
 
-	/** The opening tag, long URLs shortened to their file name, cut at 160 characters. */
+	/**
+	 * The opening tag, long URLs shortened to their file name, cut at 160 characters.
+	 *
+	 * @param DOMElement $el The element.
+	 */
 	private static function snippet( DOMElement $el ): string {
 		$tag = '<' . strtolower( $el->tagName );
 		foreach ( $el->attributes as $attr ) {
@@ -1213,6 +1365,12 @@ class WPZOOM_AI_Accessibility {
 		return self::short( $tag . '>', 160 );
 	}
 
+	/**
+	 * A text cut to a length, with an ellipsis.
+	 *
+	 * @param string $text The text.
+	 * @param int    $max The most characters to keep.
+	 */
 	private static function short( string $text, int $max ): string {
 		$length = function_exists( 'mb_strlen' ) ? mb_strlen( $text, 'UTF-8' ) : strlen( $text );
 		if ( $length <= $max ) {
@@ -1223,6 +1381,12 @@ class WPZOOM_AI_Accessibility {
 
 	/* ---------- names, labels and visibility ---------- */
 
+	/**
+	 * Whether a node is inside another one, or is that node.
+	 *
+	 * @param DOMNode $node The node.
+	 * @param DOMNode $ancestor The possible ancestor.
+	 */
 	private static function inside( DOMNode $node, DOMNode $ancestor ): bool {
 		for ( $n = $node; $n; $n = $n->parentNode ) {
 			if ( $n->isSameNode( $ancestor ) ) {
@@ -1232,7 +1396,11 @@ class WPZOOM_AI_Accessibility {
 		return false;
 	}
 
-	/** Hidden from everyone: the element or an ancestor is aria-hidden, has the hidden attribute or display:none. */
+	/**
+	 * Hidden from everyone: the element or an ancestor is aria-hidden, has the hidden attribute or display:none.
+	 *
+	 * @param DOMElement $el The element.
+	 */
 	private static function hidden( DOMElement $el ): bool {
 		for ( $node = $el; $node instanceof DOMElement; $node = $node->parentNode ) {
 			if ( 'true' === strtolower( $node->getAttribute( 'aria-hidden' ) ) || $node->hasAttribute( 'hidden' ) ) {
@@ -1245,7 +1413,11 @@ class WPZOOM_AI_Accessibility {
 		return false;
 	}
 
-	/** Text a screen reader reads from an element's content: skips aria-hidden parts, reads img alt and svg titles. */
+	/**
+	 * Text a screen reader reads from an element's content: skips aria-hidden parts, reads img alt and svg titles.
+	 *
+	 * @param DOMNode $node The node.
+	 */
 	private static function text_of( DOMNode $node ): string {
 		$text = '';
 		foreach ( $node->childNodes as $child ) {
@@ -1271,7 +1443,12 @@ class WPZOOM_AI_Accessibility {
 		return trim( preg_replace( '/\s+/u', ' ', $text ) );
 	}
 
-	/** aria-labelledby (the referenced elements' text), else aria-label. */
+	/**
+	 * The name from aria-labelledby (the referenced elements' text), else aria-label.
+	 *
+	 * @param DOMXPath   $xpath The page.
+	 * @param DOMElement $el The element.
+	 */
 	private static function aria_name( DOMXPath $xpath, DOMElement $el ): string {
 		$ids = preg_split( '/\s+/', trim( $el->getAttribute( 'aria-labelledby' ) ), -1, PREG_SPLIT_NO_EMPTY );
 		$parts = array();
@@ -1285,7 +1462,12 @@ class WPZOOM_AI_Accessibility {
 		return '' !== $name ? $name : trim( $el->getAttribute( 'aria-label' ) );
 	}
 
-	/** The accessible name of a link or button: aria-labelledby, aria-label, its content, then title. */
+	/**
+	 * The accessible name of a link or button: aria-labelledby, aria-label, its content, then title.
+	 *
+	 * @param DOMXPath   $xpath The page.
+	 * @param DOMElement $el The element.
+	 */
 	private static function accessible_name( DOMXPath $xpath, DOMElement $el ): string {
 		$name = self::aria_name( $xpath, $el );
 		if ( '' === $name ) {
@@ -1294,7 +1476,12 @@ class WPZOOM_AI_Accessibility {
 		return '' !== $name ? $name : trim( $el->getAttribute( 'title' ) );
 	}
 
-	/** Whether a form field has a label: label[for], a wrapping label, aria-labelledby, aria-label or a title. */
+	/**
+	 * Whether a form field has a label: label[for], a wrapping label, aria-labelledby, aria-label or a title.
+	 *
+	 * @param DOMXPath   $xpath The page.
+	 * @param DOMElement $field The field.
+	 */
 	private static function labelled( DOMXPath $xpath, DOMElement $field ): bool {
 		if ( '' !== self::aria_name( $xpath, $field ) || '' !== trim( $field->getAttribute( 'title' ) ) ) {
 			return true;
@@ -1315,7 +1502,11 @@ class WPZOOM_AI_Accessibility {
 		return false;
 	}
 
-	/** The form plugin a field belongs to, and where its forms are edited; null for a plain HTML form. */
+	/**
+	 * The form plugin a field belongs to, and where its forms are edited; null for a plain HTML form.
+	 *
+	 * @param DOMElement $field The field.
+	 */
 	private static function form_plugin( DOMElement $field ): ?array {
 		$known = array(
 			'wpzf'         => array( 'WPZOOM Forms', 'WPZOOM Forms → All Forms' ),
@@ -1338,7 +1529,12 @@ class WPZOOM_AI_Accessibility {
 		return null;
 	}
 
-	/** The attachment an img shows: its wp-image-123 class, else its URL (size suffix stripped, -scaled tried). */
+	/**
+	 * The attachment an img shows: its wp-image-123 class, else its URL (size suffix stripped, -scaled tried).
+	 *
+	 * @param DOMElement $img The img element.
+	 * @param string     $src The image address.
+	 */
 	private static function attachment_id( DOMElement $img, string $src ): int {
 		if ( preg_match( '/(?:^|\s)wp-image-(\d+)(?:\s|$)/', $img->getAttribute( 'class' ), $m ) ) {
 			return (int) $m[1];
@@ -1357,7 +1553,11 @@ class WPZOOM_AI_Accessibility {
 		return 0;
 	}
 
-	/** An image's file name without its size suffix: …/team-2024-300x200.jpg → team-2024. */
+	/**
+	 * An image's file name without its size suffix: …/team-2024-300x200.jpg → team-2024.
+	 *
+	 * @param string $src The image address.
+	 */
 	private static function file_stem( string $src ): string {
 		$file = basename( (string) strtok( $src, '?#' ) );
 		return (string) preg_replace( '/(-\d+x\d+)?(-scaled)?\.[a-z0-9]+$/i', '', $file );

@@ -12,6 +12,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Registers the site abilities: Additional CSS, updates, SEO, accessibility, site identity, cache and Elementor pages.
+ */
 function wpzoom_ai_connect_register_site_abilities() {
 	$object = array( 'type' => 'object', 'additionalProperties' => true );
 	$meta   = static function ( bool $readonly, bool $idempotent, bool $destructive = false ): array {
