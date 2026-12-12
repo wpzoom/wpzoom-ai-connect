@@ -63,6 +63,7 @@
 /* ---------- hero (gradient) ---------- */
 .wzai-hero { background: var(--wzai-hero); border-radius: var(--wzai-radius); box-shadow: var(--wzai-shadow-panel); padding: 35px 30px; }
 .wzai-hero__top { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; margin-bottom: 18px; }
+.wzai-hero__status { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; }
 .wzai-hero h1 { margin: 0; }
 .wzai-hero p { max-width: 720px; font-size: 14px; }
 .wzai-hero__actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 22px; }
@@ -74,6 +75,7 @@
 .wzai-grid { display: grid; gap: 20px; }
 .wzai-grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .wzai-grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.wzai-grid--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .wzai-card { background: var(--wzai-surface); border: 1px solid var(--wzai-border); border-radius: var(--wzai-radius); box-shadow: var(--wzai-shadow); padding: 16px 24px 20px; display: flex; flex-direction: column; }
 .wzai-card--soft { background: var(--wzai-surface-soft); }
 .wzai-card__title { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 500; color: var(--wzai-text); margin: 0; }
@@ -250,11 +252,12 @@
 .wzai-hidden { display: none !important; }
 
 /* ---------- responsive ---------- */
+@media (max-width: 1400px) { .wzai-grid--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 1180px) { .wzai-grid--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 782px) {
 	.wzai { margin-right: 10px; }
 	.wzai-hero, .wzai-section { padding: 20px; }
-	.wzai-grid--2, .wzai-grid--3 { grid-template-columns: 1fr; }
+	.wzai-grid--2, .wzai-grid--3, .wzai-grid--4 { grid-template-columns: 1fr; }
 }
 
 /* The "Let your AI install updates?" question, when the Sites page on mcp.wpzoom.com links here. */

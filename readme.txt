@@ -4,7 +4,7 @@ Tags: ai, mcp, claude, chatgpt, connector
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.20.0
+Stable tag: 0.21.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -141,7 +141,7 @@ Yes. On the AI Connect screen's Settings tab, choose which administrators see AI
 
 This plugin works with two WPZOOM services. Nothing is sent to either until you use the feature that needs it.
 
-* **WPZOOM connector** ([mcp.wpzoom.com](https://mcp.wpzoom.com/)): the service that WPZOOM in Claude's and ChatGPT's directories connects to, and the address you add in Cursor or another MCP app. When you press "Connect this site", WordPress asks you to approve an application password for your user, and it is sent to the connector, which stores it encrypted and uses it to call this site's abilities when your AI asks. Connecting lets the connector act on this site as your user, within the limits described in the FAQ, until you disconnect. With each request it tells this site which WPZOOM account (sign-in email) the connection belongs to; the plugin saves it with your user and shows it on its screen, so you know which email to use in your AI app. The connector keeps your sign-in email, each connected site's address, the changes the AI made (30 days) and a request log without content (90 days). It counts the tool calls your account makes each day and stops at your plan's daily number (200 on the free plan). A paid plan, AI Connect Plus, is offered on the connector's own account page and paid through Stripe there; this plugin sends nothing to Stripe.
+* **WPZOOM connector** ([mcp.wpzoom.com](https://mcp.wpzoom.com/)): the service that WPZOOM in Claude's and ChatGPT's directories connects to, and the address you add in Cursor or another MCP app. When you press "Connect this site", WordPress asks you to approve an application password for your user, and it is sent to the connector, which stores it encrypted and uses it to call this site's abilities when your AI asks. Connecting lets the connector act on this site as your user, within the limits described in the FAQ, until you disconnect. With each request it tells this site which WPZOOM account (sign-in email) the connection belongs to; the plugin saves it with your user and shows it on its screen, so you know which email to use in your AI app. The connector keeps your sign-in email, each connected site's address, the changes the AI made (30 days) and a request log without content (90 days). It counts the tool calls your account makes each day and stops at your plan's daily number (200 on the free plan). A paid plan, AI Connect Plus, is offered on the connector's own account page and paid through Stripe there; this plugin sends nothing to Stripe. The links to your account pages (SEO, Vibe-code, Site report, Activity) carry this site's address, so they open on the right site; nothing is sent until you click one.
 * **WPZOOM AI** (ai.wpzoom.com): AI page building and the free AI registration (your email and a 6-digit code) run through the Inspiro Starter Sites plugin's AI client, only when you ask for them. This plugin sends two things there, each only when you press its button: when you deactivate it, a short survey asks why, and "Submit & Deactivate" sends your answers with the plugin, WordPress and PHP versions, your language, your theme, how far setup got and how long the plugin was installed ("Skip & Deactivate" sends nothing); and "Share feedback" on the AI Connect screen sends your message with the plugin and WordPress versions. Your email (and, in the survey, your site address) is included only when you tick the box that allows a reply.
 
 [Terms](https://www.wpzoom.com/terms-and-conditions/) · [Privacy policy](https://www.wpzoom.com/privacy-policy/)
@@ -158,6 +158,10 @@ This plugin works with two WPZOOM services. Nothing is sent to either until you 
 8. Settings: choose which custom post types your AI may read or edit.
 
 == Changelog ==
+
+= 0.21.0 =
+* New: links to SEO, Vibe-code, your site report and activity (AI Connect → What it can do)
+* New: SEO in the AI Connect menu, and a link to your account
 
 = 0.20.0 =
 * New: your AI can move posts and pages to the trash, and bring them back

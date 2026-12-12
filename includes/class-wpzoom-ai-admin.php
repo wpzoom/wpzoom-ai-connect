@@ -78,6 +78,28 @@ class WPZOOM_AI_Admin {
 			'data:image/svg+xml;base64,' . base64_encode( self::MENU_ICON ),
 			59
 		);
+		// The SEO link shows while a connection is there and an AI has used it. The stored time first: it spares most sites the query.
+		if ( ! get_option( WPZOOM_AI_Scope::LAST_AI_CALL_OPTION, 0 ) || ! self::connections() ) {
+			return;
+		}
+		add_submenu_page( self::PAGE, __( 'AI Connect', 'wpzoom-ai-connect' ), __( 'AI Connect', 'wpzoom-ai-connect' ), 'manage_options', self::PAGE, array( __CLASS__, 'render' ) );
+		// add_submenu_page() would turn the address into a file name; a full address in the menu is used as it is.
+		global $submenu;
+		$submenu[ self::PAGE ][] = array( esc_html__( 'SEO', 'wpzoom-ai-connect' ) . ' <span aria-hidden="true">&nearr;</span>', 'manage_options', esc_url( self::account_url( 'seo' ) ) ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		add_action( 'admin_print_footer_scripts', array( __CLASS__, 'menu_link_in_new_tab' ) );
+	}
+
+	/** The menu has no way to say "new tab", and leaving wp-admin from it would surprise people. */
+	public static function menu_link_in_new_tab(): void {
+		wp_print_inline_script_tag( 'document.querySelectorAll( \'#adminmenu a[href^="' . esc_js( self::CONNECTOR_ORIGIN ) . '/open/"]\' ).forEach( function ( a ) { a.target = "_blank"; a.rel = "noopener"; } );' );
+	}
+
+	/**
+	 * A page of the WPZOOM account (seo, features, report, activity or sites), opened on this site: the connector finds
+	 * the site by its address, because it doesn't share its id with the site.
+	 */
+	public static function account_url( string $page ): string {
+		return self::CONNECTOR_ORIGIN . '/open/' . $page . '?host=' . rawurlencode( preg_replace( '#^https?://#', '', untrailingslashit( home_url() ) ) );
 	}
 
 	/**
@@ -405,8 +427,7 @@ class WPZOOM_AI_Admin {
 			'last_ai_call'   => WPZOOM_AI_Scope::last_ai_call( $connections ),
 			'abilities'      => self::abilities(),
 			'site_label'     => preg_replace( '#^https?://#', '', untrailingslashit( $home ) ),
-			// The account's Site report for this site: the connector finds it by address (it doesn't share its id with the site).
-			'report_url'     => self::CONNECTOR_ORIGIN . '/report?host=' . rawurlencode( preg_replace( '#^https?://#', '', untrailingslashit( $home ) ) ),
+			'report_url'     => self::account_url( 'report' ),
 			'connect_url'    => add_query_arg( array_map( 'rawurlencode', $connect ), self::CONNECTOR_ORIGIN . '/connect' ),
 		);
 	}
@@ -574,6 +595,9 @@ class WPZOOM_AI_Admin {
 			'grid'     => '<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>',
 			'chevron'  => '<path d="M9 6l6 6-6 6"/>',
 			'play'     => '<path d="M8 5.5v13l11-6.5z" fill="currentColor"/>',
+			'search'   => '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+			'report'   => '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 16v-3M12 16V9M15 16v-5"/>',
+			'history'  => '<path d="M4 12a8 8 0 108-8 8 8 0 00-6.5 3.3M4 4v4h4"/><path d="M12 8v4l3 2"/>',
 			'message'  => '<path d="M4 5h16v11H9l-5 4z"/>',
 			'shield-check' => '<path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/>',
 		);
@@ -806,7 +830,12 @@ class WPZOOM_AI_Admin {
 									?></div>
 								</div>
 							</div>
-							<span class="wzai-badge wzai-badge--<?php echo esc_attr( $badge[0] ); ?>"><span class="wzai-dot"></span> <?php echo esc_html( $badge[1] ); ?></span>
+							<div class="wzai-hero__status">
+								<span class="wzai-badge wzai-badge--<?php echo esc_attr( $badge[0] ); ?>"><span class="wzai-dot"></span> <?php echo esc_html( $badge[1] ); ?></span>
+								<?php if ( $connected ) : ?>
+									<a href="<?php echo esc_url( self::account_url( 'sites' ) ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Your account', 'wpzoom-ai-connect' ); ?> &nearr;</a>
+								<?php endif; ?>
+							</div>
 						</div>
 						<p><?php esc_html_e( 'Talk to your site the way you would to a designer: change colors and layouts, add pages and sections, adapt a starter site, create forms. Claude, ChatGPT and other AI assistants work with it.', 'wpzoom-ai-connect' ); ?></p>
 						<div class="wzai-hero__actions">
@@ -976,8 +1005,39 @@ class WPZOOM_AI_Admin {
 					<?php endif; ?>
 
 					<?php if ( 'can' === $tab ) : ?>
+					<?php if ( $connected && ! $waiting ) : // first the AI app; these pages mean little before it works ?>
+					<!-- The account's pages for this site -->
+					<section class="wzai-section wzai-section--first" id="wzai-online">
+						<div class="wzai-section__head">
+							<h2><?php esc_html_e( 'Your site online', 'wpzoom-ai-connect' ); ?></h2>
+							<p><?php
+								echo '' !== $account
+									? sprintf( /* translators: %s: WPZOOM account email */ esc_html__( 'On mcp.wpzoom.com, signed in as %s.', 'wpzoom-ai-connect' ), '<strong>' . esc_html( $account ) . '</strong>' )
+									: esc_html__( 'On mcp.wpzoom.com, with the email you connected this site with.', 'wpzoom-ai-connect' );
+							?></p>
+						</div>
+						<div class="wzai-grid wzai-grid--4">
+							<?php
+							self::card( 'search', __( 'SEO', 'wpzoom-ai-connect' ),
+								__( 'What people search on Google to find you, which pages are slipping, and what to fix first.', 'wpzoom-ai-connect' ),
+								array( array( __( 'Open SEO', 'wpzoom-ai-connect' ), self::account_url( 'seo' ), true, true ) ), '',
+								' <span class="wzai-badge wzai-badge--off">' . esc_html__( 'Beta', 'wpzoom-ai-connect' ) . '</span>' );
+							self::card( 'code', __( 'Vibe-code', 'wpzoom-ai-connect' ),
+								__( 'Describe a small feature and AI writes it for this site. Nothing runs until you switch it on. Part of Plus and Pro.', 'wpzoom-ai-connect' ),
+								array( array( __( 'See ideas', 'wpzoom-ai-connect' ), self::account_url( 'features' ), false, true ) ) );
+							self::card( 'report', __( 'Site report', 'wpzoom-ai-connect' ),
+								__( 'Design, content, accessibility, phone and errors on your pages, each with a grade.', 'wpzoom-ai-connect' ),
+								array( array( __( 'Open the report', 'wpzoom-ai-connect' ), self::account_url( 'report' ), false, true ) ) );
+							self::card( 'history', __( 'Activity', 'wpzoom-ai-connect' ),
+								__( 'What your AI changed in the last 30 days, with an Undo button.', 'wpzoom-ai-connect' ),
+								array( array( __( 'See the changes', 'wpzoom-ai-connect' ), self::account_url( 'activity' ), false, true ) ) );
+							?>
+						</div>
+					</section>
+					<?php endif; ?>
+
 					<!-- What your AI can do -->
-					<section class="wzai-section wzai-section--first" id="wzai-can">
+					<section class="wzai-section<?php echo $connected && ! $waiting ? '' : ' wzai-section--first'; ?>" id="wzai-can">
 						<div class="wzai-section__head"><h2><?php esc_html_e( 'What your AI can do on this site', 'wpzoom-ai-connect' ); ?></h2></div>
 						<div class="wzai-grid wzai-grid--3">
 							<?php
@@ -1027,16 +1087,13 @@ class WPZOOM_AI_Admin {
 									: __( 'Add a contact section to my homepage', 'wpzoom-ai-connect' ) ) ) );
 							self::card( 'shield', __( 'Checkups', 'wpzoom-ai-connect' ),
 								$s['diagnosis']['summary']['verdict'] ? $s['diagnosis']['summary']['verdict'] . ' ' . __( 'License, HTTPS, permalinks, front page, slideshow and menus are checked.', 'wpzoom-ai-connect' ) : __( 'Ask your AI for a checkup of license, HTTPS, permalinks, front page and menus.', 'wpzoom-ai-connect' ),
-								array_merge(
-									array( array( $warnings ? __( 'See what to fix', 'wpzoom-ai-connect' ) : __( 'See the checkup', 'wpzoom-ai-connect' ), self::tab_url( 'checkup' ) ) ),
-									$connected ? array( array( __( 'Site report', 'wpzoom-ai-connect' ), $s['report_url'], false, true ) ) : array()
-								),
+								array( array( $warnings ? __( 'See what to fix', 'wpzoom-ai-connect' ) : __( 'See the checkup', 'wpzoom-ai-connect' ), self::tab_url( 'checkup' ) ) ),
 								'wzai-card--soft',
 								$warnings ? ' <span class="wzai-badge wzai-badge--warn">' . esc_html( sprintf( /* translators: %d: count */ _n( '%d to fix', '%d to fix', count( $warnings ), 'wpzoom-ai-connect' ), count( $warnings ) ) ) . '</span>' : ' <span class="wzai-badge wzai-badge--ok">' . esc_html__( 'All good', 'wpzoom-ai-connect' ) . '</span>',
 								__( 'Run a checkup of my site and fix what you can', 'wpzoom-ai-connect' ) );
 							self::card( 'lock', __( 'Safe by design', 'wpzoom-ai-connect' ),
 								__( 'Your AI works as the WordPress user who connected, most of its changes can be undone for 30 days, and it loses access the moment you disconnect.', 'wpzoom-ai-connect' ),
-								array( array( __( 'Your WPZOOM AI account', 'wpzoom-ai-connect' ), self::CONNECTOR_ORIGIN . '/sites', false, true ) ), 'wzai-card--soft', '',
+								array( array( __( 'Your WPZOOM AI account', 'wpzoom-ai-connect' ), self::account_url( 'sites' ), false, true ) ), 'wzai-card--soft', '',
 								__( 'Show me what you changed this week and undo the last change', 'wpzoom-ai-connect' ) );
 							?>
 						</div>
