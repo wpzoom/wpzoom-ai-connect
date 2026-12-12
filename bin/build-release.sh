@@ -24,7 +24,7 @@ git archive --format=zip --prefix=wpzoom-ai-connect/ -o "$ZIP" "$TAG"
 LIST=$(unzip -Z1 "$ZIP")
 HIDDEN=$(printf '%s\n' "$LIST" | grep -E '(^|/)\.[^/]' || true)
 [ -z "$HIDDEN" ] || { echo "hidden files in the zip:"; echo "$HIDDEN"; exit 1; }
-DEV=$(printf '%s\n' "$LIST" | grep -E '^wpzoom-ai-connect/(README\.md|DEVELOPMENT\.md|SECURITY\.md|bin/|updater/|tests/)' || true)
+DEV=$(printf '%s\n' "$LIST" | grep -E '^wpzoom-ai-connect/(README\.md|DEVELOPMENT\.md|SECURITY\.md|phpcs\.xml\.dist|bin/|updater/|tests/)' || true)
 [ -z "$DEV" ] || { echo "development files in the zip:"; echo "$DEV"; exit 1; }
 
 ls -la "$ZIP"
