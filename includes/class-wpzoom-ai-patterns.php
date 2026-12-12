@@ -10,6 +10,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Lists the block patterns of the active theme and inserts them into pages.
+ */
 class WPZOOM_AI_Patterns {
 
 	/**
@@ -84,7 +87,11 @@ class WPZOOM_AI_Patterns {
 		return $prefixes;
 	}
 
-	/** Whether a registered pattern comes from the active theme: its `patterns/` folder or its own slug prefix. */
+	/**
+	 * Whether a registered pattern comes from the active theme: its `patterns/` folder or its own slug prefix.
+	 *
+	 * @param array $pattern The registered pattern.
+	 */
 	private static function from_theme( array $pattern ): bool {
 		$name = (string) ( $pattern['name'] ?? '' );
 		if ( 0 === strpos( $name, 'wpzoom/' ) || in_array( $name, self::theme_file_slugs(), true ) ) {
@@ -109,6 +116,8 @@ class WPZOOM_AI_Patterns {
 	/**
 	 * Patterns meant for templates rather than page content: full templates, header/footer parts, and
 	 * patterns limited to post types other than pages and posts.
+	 *
+	 * @param array $pattern The registered pattern.
 	 */
 	private static function is_template_pattern( array $pattern ): bool {
 		if ( ! empty( $pattern['templateTypes'] ) ) {
@@ -124,6 +133,10 @@ class WPZOOM_AI_Patterns {
 	}
 
 	/**
+	 * The block patterns of the active theme and of WPZOOM, filtered by search text.
+	 *
+	 * @param string $search Text to look for in titles, descriptions and keywords.
+	 *
 	 * @return array<int, array> Patterns, each: slug, title, description, keywords, categories, source.
 	 */
 	public static function all( string $search = '' ): array {
@@ -155,7 +168,8 @@ class WPZOOM_AI_Patterns {
 	/**
 	 * Inserts a pattern's blocks into an existing page/post or a new draft page.
 	 *
-	 * @param array $args { pattern: string, page_id?: int, new_page_title?: string, position?: 'append'|'prepend' }
+	 * @param array $args { pattern: string, page_id?: int, new_page_title?: string, position?: 'append'|'prepend' }.
+	 *
 	 * @return array|WP_Error
 	 */
 	public static function insert( array $args ) {
@@ -246,7 +260,11 @@ class WPZOOM_AI_Patterns {
 		);
 	}
 
-	/** Whether a registered pattern is one to offer: the active theme's own, or from a WPZOOM pattern plugin. */
+	/**
+	 * Whether a registered pattern is one to offer: the active theme's own, or from a WPZOOM pattern plugin.
+	 *
+	 * @param array $pattern The registered pattern.
+	 */
 	private static function is_wpzoom( array $pattern ): bool {
 		if ( self::from_theme( $pattern ) ) {
 			return true;
@@ -261,6 +279,11 @@ class WPZOOM_AI_Patterns {
 		return (bool) array_intersect( $categories, self::CATEGORIES );
 	}
 
+	/**
+	 * A registered pattern as the abilities show it: slug, title, description, keywords and categories.
+	 *
+	 * @param array $pattern The registered pattern.
+	 */
 	private static function describe( array $pattern ): array {
 		$name = (string) $pattern['name'];
 		return array(

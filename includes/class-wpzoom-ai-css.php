@@ -18,6 +18,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Reads and edits the site's Additional CSS, in the Customizer or in the global styles of a block theme.
+ */
 class WPZOOM_AI_CSS {
 
 	const MAX_ADD = 20000;
@@ -30,6 +33,9 @@ class WPZOOM_AI_CSS {
 		return '0' !== (string) get_option( self::OPTION, '1' );
 	}
 
+	/**
+	 * Whether the active theme is a block theme, so the Additional CSS lives in the global styles.
+	 */
 	private static function is_block_theme(): bool {
 		return function_exists( 'wp_is_block_theme' ) && wp_is_block_theme();
 	}
@@ -42,6 +48,9 @@ class WPZOOM_AI_CSS {
 		return array( 'id' => $id, 'data' => is_array( $data ) ? $data : array( 'version' => 3, 'isGlobalStylesUserThemeJSON' => true ) );
 	}
 
+	/**
+	 * The site's Additional CSS as stored.
+	 */
 	private static function current(): string {
 		if ( self::is_block_theme() ) {
 			$styles = self::global_styles();
@@ -50,11 +59,18 @@ class WPZOOM_AI_CSS {
 		return (string) wp_get_custom_css();
 	}
 
+	/**
+	 * Where the Additional CSS is edited in the admin.
+	 */
 	private static function where(): string {
 		return self::is_block_theme() ? __( 'Appearance → Editor → Styles → Additional CSS', 'wpzoom-ai-connect' ) : __( 'Appearance → Customize → Additional CSS', 'wpzoom-ai-connect' );
 	}
 
-	/** Labelled blocks the AI added earlier: label => full block text. */
+	/**
+	 * Labelled blocks the AI added earlier: label => full block text.
+	 *
+	 * @param string $css The Additional CSS.
+	 */
 	private static function blocks( string $css ): array {
 		preg_match_all( '#\n?/\* AI Connect: (.+?) \*/\n.*?/\* end AI Connect: \1 \*/\n?#s', $css, $m, PREG_SET_ORDER );
 		$out = array();
@@ -64,6 +80,11 @@ class WPZOOM_AI_CSS {
 		return $out;
 	}
 
+	/**
+	 * Ability wpzoom/get-custom-css: the Additional CSS, where it is edited, and the labelled blocks the AI added.
+	 *
+	 * @return array The CSS, where it is edited and the labelled blocks.
+	 */
 	public static function get(): array {
 		$css = self::current();
 		return array(
@@ -80,6 +101,8 @@ class WPZOOM_AI_CSS {
 	 * Rejects what the Customizer's Additional CSS screen rejects (a STYLE closing tag, or a text ending in part of
 	 * one, checked the way WP_Customize_Custom_CSS_Setting::validate() does), plus markup, @import of other
 	 * stylesheets, unclosed comments and unbalanced braces.
+	 *
+	 * @param string $css The CSS to check.
 	 */
 	private static function validate( string $css ) {
 		$length = strlen( $css );
@@ -108,6 +131,13 @@ class WPZOOM_AI_CSS {
 		return true;
 	}
 
+	/**
+	 * Stores the Additional CSS.
+	 *
+	 * @param string $css The Additional CSS to store.
+	 *
+	 * @return true|WP_Error True when saved, or an error.
+	 */
 	private static function save( string $css ) {
 		if ( self::is_block_theme() ) {
 			$styles = self::global_styles();
@@ -124,6 +154,13 @@ class WPZOOM_AI_CSS {
 		return is_wp_error( $result ) ? $result : true;
 	}
 
+	/**
+	 * Ability wpzoom/add-custom-css: adds or replaces one labelled block of CSS.
+	 *
+	 * @param array $in The ability input.
+	 *
+	 * @return array|WP_Error The result, or an error.
+	 */
 	public static function add( array $in ) {
 		$label = trim( preg_replace( '/[^A-Za-z0-9 ,.:()\'-]+/', ' ', (string) ( $in['label'] ?? '' ) ) );
 		$css   = trim( (string) ( $in['css'] ?? '' ) );

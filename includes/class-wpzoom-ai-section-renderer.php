@@ -19,6 +19,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Turns one catalog section into block markup: fills in the content, images, links and colors.
+ */
 class WPZOOM_AI_Section_Renderer {
 
 	const ID_BASE = 900000000;
@@ -35,44 +38,93 @@ class WPZOOM_AI_Section_Renderer {
 	/** Palette roles and theme color slugs that paint a light ground. */
 	const LIGHT_ROLES = array( 'surface', 'accentlight', 'white', 'background', 'base' );
 
-	/** @var array role => hex */
+	/**
+	 * Role => hex.
+	 *
+	 * @var array
+	 */
 	private $palette;
 
-	/** @var string display heading weight, '' keeps the demo's */
+	/**
+	 * Display heading weight, '' keeps the demo's.
+	 *
+	 * @var string
+	 */
 	private $weight;
 
-	/** @var array page slug => URL */
+	/**
+	 * Page slug => URL.
+	 *
+	 * @var array
+	 */
 	private $links;
 
-	/** @var callable|null ( string $query, string $orientation ) : array{id:int,url:string}|null */
+	/**
+	 * ( string $query, string $orientation ) : array{id:int,url:string}|null.
+	 *
+	 * @var callable|null
+	 */
 	private $resolve_image;
 
-	/** @var callable|null ( string $url ) : array{id:int,url:string}|null — local copy of a demo asset */
+	/**
+	 * ( string $url ) : array{id:int,url:string}|null — local copy of a demo asset.
+	 *
+	 * @var callable|null
+	 */
 	private $resolve_asset;
 
-	/** @var string query used when the content gave none */
+	/**
+	 * Query used when the content gave none.
+	 *
+	 * @var string
+	 */
 	private $fallback_query;
 
-	/** @var int WPZOOM Forms form ID, 0 drops the form block */
+	/**
+	 * WPZOOM Forms form ID, 0 drops the form block.
+	 *
+	 * @var int
+	 */
 	private $form_id;
 
-	/** @var array|null network => profile URL; null keeps the demo's social icons */
+	/**
+	 * Network => profile URL; null keeps the demo's social icons.
+	 *
+	 * @var array|null
+	 */
 	private $social;
 
 	/**
-	 * @var bool true: every button becomes a plain core button in one of the catalog's three roles, painted by
-	 *           the site's button style (WPZOOM_AI_Catalog::css()). false: every button becomes a plain core
-	 *           button with none of the demo's styling (only is-style-outline survives), so the theme's own button
-	 *           style paints it.
+	 * Whether to rebuild the buttons.
+	 *
+	 * True: every button becomes a plain core button in one of the catalog's three roles, painted by the site's
+	 * button style (WPZOOM_AI_Catalog::css()). False: every button becomes a plain core button with none of the
+	 * demo's styling (only is-style-outline survives), so the theme's own button style paints it.
+	 *
+	 * @var bool
 	 */
 	private $rebuild_buttons;
 
-	/** @var array per-render state */
-	private $flat   = array();
+	/**
+	 * Per-render state: the flattened content, by path.
+	 *
+	 * @var array
+	 */
+	private $flat = array();
+
+	/**
+	 * Per-render state: how many items each collection has, by path.
+	 *
+	 * @var array
+	 */
 	private $counts = array();
 
 	/**
+	 * Sets up a renderer for the sections of one design.
+	 *
 	 * @param array $args {
+	 *     Settings for the renderer.
+	 *
 	 *     @type array    $palette         Role => hex, see WPZOOM_AI_Catalog::palette().
 	 *     @type string   $weight          Display heading weight (300-800) or ''.
 	 *     @type array    $links           Page slug => URL.
@@ -97,8 +149,11 @@ class WPZOOM_AI_Section_Renderer {
 	}
 
 	/**
+	 * Renders one catalog section to block markup.
+	 *
 	 * @param array $section Catalog entry (fields, markup, ids, source_theme).
 	 * @param array $content Content keyed by field name.
+	 *
 	 * @return string Block markup ('' when nothing renders).
 	 */
 	public function render( array $section, array $content ) {
@@ -130,11 +185,19 @@ class WPZOOM_AI_Section_Renderer {
 		return $this->substitute( $markup, $section, $images, $assets );
 	}
 
-	/* ------------------------------------------------------------------
+	/*
+	 * ------------------------------------------------------------------
 	 * Content
-	 * ---------------------------------------------------------------- */
+	 * ----------------------------------------------------------------
+	 */
 
-	/** Content → path-keyed scalars ("t:items.2.title") + collection counts. */
+	/**
+	 * Content → path-keyed scalars ("t:items.2.title") + collection counts.
+	 *
+	 * @param array  $fields The field definitions.
+	 * @param mixed  $content The content of the section.
+	 * @param string $prefix The path prefix.
+	 */
 	private function flatten( array $fields, $content, $prefix ) {
 		$content = is_array( $content ) ? $content : array();
 
@@ -191,6 +254,13 @@ class WPZOOM_AI_Section_Renderer {
 		}
 	}
 
+	/**
+	 * The image query and alt text for a photo slot.
+	 *
+	 * @param string $path The path of the slot.
+	 * @param mixed  $value A query string, or an array with query and alt.
+	 * @param string $orientation Landscape, portrait or square.
+	 */
 	private function image_value( $path, $value, $orientation ) {
 		$query = is_array( $value ) ? ( isset( $value['query'] ) ? $value['query'] : '' ) : $value;
 		$query = is_scalar( $query ) ? $this->clean( $query ) : '';
@@ -201,7 +271,11 @@ class WPZOOM_AI_Section_Renderer {
 		$this->flat[ 'a:' . $path ] = $alt;
 	}
 
-	/** Plain copy: no markup, no sentinel look-alikes; "\n" survives as a deliberate line break. */
+	/**
+	 * Plain copy: no markup, no sentinel look-alikes; "\n" survives as a deliberate line break.
+	 *
+	 * @param mixed $text The copy to clean.
+	 */
 	public function clean( $text ) {
 		$text = wp_strip_all_tags( str_replace( array( '\\n', '\n' ), "\n", (string) $text ) );
 		$text = str_replace( '%%', '%', $text );
@@ -210,13 +284,17 @@ class WPZOOM_AI_Section_Renderer {
 		return trim( (string) $text );
 	}
 
-	/* ------------------------------------------------------------------
+	/*
+	 * ------------------------------------------------------------------
 	 * Structure
-	 * ---------------------------------------------------------------- */
+	 * ----------------------------------------------------------------
+	 */
 
 	/**
 	 * Drop items beyond the content's count and text blocks it left empty; containers emptied by that go too.
 	 * Returns null to drop the block.
+	 *
+	 * @param array $block The parsed block.
 	 */
 	private function prune( array $block ) {
 		$name = (string) $block['blockName'];
@@ -279,9 +357,11 @@ class WPZOOM_AI_Section_Renderer {
 		return $block;
 	}
 
-	/* ------------------------------------------------------------------
+	/*
+	 * ------------------------------------------------------------------
 	 * Buttons
-	 * ---------------------------------------------------------------- */
+	 * ----------------------------------------------------------------
+	 */
 
 	/**
 	 * Every demo styled its buttons its own way (radius, size, case, colors, glass). Rebuild each one as a plain
@@ -290,6 +370,7 @@ class WPZOOM_AI_Section_Renderer {
 	 *
 	 * @param array $block Block.
 	 * @param bool  $dark  Whether the block sits on a dark ground.
+	 *
 	 * @return array
 	 */
 	private function buttons( array $block, $dark ) {
@@ -305,6 +386,12 @@ class WPZOOM_AI_Section_Renderer {
 		return $block;
 	}
 
+	/**
+	 * Restyles a link button block to match a dark or light ground.
+	 *
+	 * @param array     $block The parsed block.
+	 * @param bool|null $dark True for a dark ground, false for a light one, null when unknown.
+	 */
 	private function button( array $block, $dark ) {
 		$html = (string) $block['innerHTML'];
 		if ( ! preg_match( '#^(\s*)<div\b[^>]*>\s*<a\b([^>]*)>(.*)</a>\s*</div>(\s*)$#s', $html, $m ) ) {
@@ -350,6 +437,8 @@ class WPZOOM_AI_Section_Renderer {
 	/**
 	 * Whether a block paints a dark (true) or light (false) ground, or null when it paints none and its parent's
 	 * ground shows through.
+	 *
+	 * @param array $block The parsed block.
 	 */
 	private function ground( array $block ) {
 		$attrs = $block['attrs'];
@@ -385,11 +474,16 @@ class WPZOOM_AI_Section_Renderer {
 			}
 			$rgb = array( (int) $m[1], (int) $m[2], (int) $m[3] );
 		} else {
-			return null; // transparent, inherit, …
+			return null; // Transparent, inherit and similar values.
 		}
 		return ( 0.299 * $rgb[0] + 0.587 * $rgb[1] + 0.114 * $rgb[2] ) < 140;
 	}
 
+	/**
+	 * Whether a color role sits on a dark ground (true), a light one (false), or neither (null).
+	 *
+	 * @param string $role The color role.
+	 */
 	private function role_dark( $role ) {
 		if ( in_array( $role, self::DARK_ROLES, true ) ) {
 			return true;
@@ -397,7 +491,12 @@ class WPZOOM_AI_Section_Renderer {
 		return in_array( $role, self::LIGHT_ROLES, true ) ? false : null;
 	}
 
-	/** Mark the section root so the palette's preset overrides apply inside it. */
+	/**
+	 * Mark the section root so the palette's preset overrides apply inside it.
+	 *
+	 * @param array  &$block The root block, changed in place.
+	 * @param string $source_theme The theme the design came from.
+	 */
 	private function wrap_class( array &$block, $source_theme ) {
 		$classes = 'iss-ai-cs iss-ai-cs--' . sanitize_html_class( $source_theme );
 
@@ -408,11 +507,18 @@ class WPZOOM_AI_Section_Renderer {
 		}
 	}
 
-	/* ------------------------------------------------------------------
+	/*
+	 * ------------------------------------------------------------------
 	 * Photos and sentinels
-	 * ---------------------------------------------------------------- */
+	 * ----------------------------------------------------------------
+	 */
 
-	/** Resolve every photo slot still present after pruning. */
+	/**
+	 * Resolve every photo slot still present after pruning.
+	 *
+	 * @param array  $section The section.
+	 * @param string $markup The block markup.
+	 */
 	private function resolve_images( array $section, $markup ) {
 		$images = array();
 		if ( ! is_callable( $this->resolve_image ) || empty( $section['ids'] ) ) {
@@ -434,7 +540,12 @@ class WPZOOM_AI_Section_Renderer {
 		return $images;
 	}
 
-	/** Local copies of the demo's static assets (icons, logos) still present. */
+	/**
+	 * Local copies of the demo's static assets (icons, logos) still present.
+	 *
+	 * @param array  $section The section.
+	 * @param string $markup The block markup.
+	 */
 	private function resolve_assets( array $section, $markup ) {
 		$assets = array();
 		foreach ( isset( $section['assets'] ) ? (array) $section['assets'] : array() as $k => $url ) {
@@ -451,6 +562,14 @@ class WPZOOM_AI_Section_Renderer {
 		return $assets;
 	}
 
+	/**
+	 * Replaces the %%iss:..%% placeholders in the markup with the content, images and assets.
+	 *
+	 * @param string $markup The block markup.
+	 * @param array  $section The section.
+	 * @param array  $images The resolved images.
+	 * @param array  $assets The resolved assets.
+	 */
 	private function substitute( $markup, array $section, array $images, array $assets = array() ) {
 		$markup = preg_replace_callback(
 			'/%%iss:([a-z]):([^%]*)%%/',
@@ -506,6 +625,8 @@ class WPZOOM_AI_Section_Renderer {
 	/**
 	 * A file without a media-library copy has no attachment ID. Core's save() emits no wp-image-N class for ID 0,
 	 * so both traces must go or the editor reports the block as invalid.
+	 *
+	 * @param string $markup The block markup.
 	 */
 	private function drop_zero_ids( $markup ) {
 		$markup = preg_replace( '/"id":0,|,"id":0(?=})/', '', $markup );
@@ -513,6 +634,11 @@ class WPZOOM_AI_Section_Renderer {
 		return preg_replace( '/(class="[^"]*?)\s?\bwp-image-0\b/', '$1', $markup );
 	}
 
+	/**
+	 * A link target from the design: a page placeholder, an absolute URL, or an anchor.
+	 *
+	 * @param string $href The link target from the design.
+	 */
 	private function href( $href ) {
 		if ( preg_match( '/^#page:([a-z0-9-]+)$/', $href, $m ) ) {
 			return isset( $this->links[ $m[1] ] ) ? $this->links[ $m[1] ] : home_url( '/' );
@@ -524,13 +650,22 @@ class WPZOOM_AI_Section_Renderer {
 		return isset( $this->links['contact'] ) ? $this->links['contact'] : '#';
 	}
 
+	/**
+	 * A color spec (role:alpha) as a hex value.
+	 *
+	 * @param string $spec The color role and optional alpha, e.g. primary:80.
+	 */
 	private function color( $spec ) {
 		$parts = explode( ':', $spec );
 		$hex   = isset( $this->palette[ $parts[0] ] ) ? $this->palette[ $parts[0] ] : '#111111';
 		return $hex . ( isset( $parts[1] ) && preg_match( '/^[0-9a-f]{2}$/', $parts[1] ) ? $parts[1] : '' );
 	}
 
-	/** A string as it appears inside serialized block attributes (escaped exactly like core does). */
+	/**
+	 * A string as it appears inside serialized block attributes (escaped exactly like core does).
+	 *
+	 * @param string $text The text.
+	 */
 	private function json_fragment( $text ) {
 		$json = serialize_block_attributes( array( 'v' => (string) $text ) );
 		return substr( $json, 6, -2 );

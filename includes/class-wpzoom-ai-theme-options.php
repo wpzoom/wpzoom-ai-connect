@@ -13,9 +13,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Reads and writes the options of the older WPZOOM Theme Options panel.
+ */
 class WPZOOM_AI_Theme_Options {
 
-	/** Plain text from the definition's HTML labels and descriptions. */
+	/**
+	 * Plain text from the definition's HTML labels and descriptions.
+	 *
+	 * @param mixed $value The definition text, possibly HTML.
+	 */
 	private static function plain( $value ): string {
 		$value = preg_replace( '#<br\s*/?>|</(p|li|div)>#i', ' ', (string) $value );
 		return trim( html_entity_decode( wp_strip_all_tags( $value ), ENT_QUOTES, 'UTF-8' ) );
@@ -28,11 +35,14 @@ class WPZOOM_AI_Theme_Options {
 	/** Options that hold code (header/footer scripts, ad codes, custom CSS): never listed or written. */
 	const CODE_ID = '/(^|_)(code|codes|css|js|script|scripts)$|_code_|^ad_|custom_css/';
 
+	/**
+	 * Whether the active theme has the WPZOOM Theme Options panel.
+	 */
 	public static function available(): bool {
 		return class_exists( 'option' ) && method_exists( 'option', 'getOptionsArray' );
 	}
 
-	/** id => option definition with tab and section added. */
+	/** Maps each option id to its definition, with the tab and section added. */
 	private static function definitions(): array {
 		static $defs = null;
 		if ( null !== $defs ) {
@@ -89,6 +99,11 @@ class WPZOOM_AI_Theme_Options {
 		return $defs;
 	}
 
+	/**
+	 * The simple kind of an option (text, toggle, color, page...) from the panel's own control type.
+	 *
+	 * @param string $type The panel's control type.
+	 */
 	private static function kind( string $type ): string {
 		$map = array(
 			'select-page'           => 'page',
@@ -104,6 +119,11 @@ class WPZOOM_AI_Theme_Options {
 		return $map[ $type ] ?? $type;
 	}
 
+	/**
+	 * The allowed values of an option, as value and label pairs.
+	 *
+	 * @param array $def The option definition.
+	 */
 	private static function choices( array $def ): array {
 		$out     = array();
 		$options = (array) ( $def['options'] ?? array() );
@@ -120,6 +140,12 @@ class WPZOOM_AI_Theme_Options {
 		return $out;
 	}
 
+	/**
+	 * One option as the abilities show it: id, label, kind, current value and choices.
+	 *
+	 * @param string $id The option id.
+	 * @param array  $def The option definition.
+	 */
 	private static function describe( string $id, array $def ): array {
 		$kind  = self::kind( (string) $def['type'] );
 		$value = option::get( $id );
@@ -149,6 +175,13 @@ class WPZOOM_AI_Theme_Options {
 		return $out;
 	}
 
+	/**
+	 * Ability wpzoom/list-theme-options: the options of the panel, filtered by tab, section or search text.
+	 *
+	 * @param array $in The ability input.
+	 *
+	 * @return array|WP_Error The options, or an error.
+	 */
 	public static function all( array $in = array() ) {
 		if ( ! self::available() ) {
 			return new WP_Error( 'wpzoom_no_theme_options', __( 'The active theme has no WPZOOM Theme Options panel. Use wpzoom/list-theme-settings for its Customizer settings.', 'wpzoom-ai-connect' ) );
@@ -178,7 +211,12 @@ class WPZOOM_AI_Theme_Options {
 		);
 	}
 
-	/** Checks and normalises one value for the option's type. */
+	/**
+	 * Checks and normalises one value for the option's type.
+	 *
+	 * @param array $def The option definition.
+	 * @param mixed $value The value to check.
+	 */
 	private static function coerce( array $def, $value ) {
 		$kind = self::kind( (string) $def['type'] );
 		switch ( $kind ) {
@@ -228,6 +266,13 @@ class WPZOOM_AI_Theme_Options {
 		}
 	}
 
+	/**
+	 * Ability wpzoom/update-theme-options: validates and saves several options in one call.
+	 *
+	 * @param array $in The ability input.
+	 *
+	 * @return array|WP_Error What was saved, or an error.
+	 */
 	public static function update( array $in ) {
 		if ( ! self::available() ) {
 			return new WP_Error( 'wpzoom_no_theme_options', __( 'The active theme has no WPZOOM Theme Options panel.', 'wpzoom-ai-connect' ) );

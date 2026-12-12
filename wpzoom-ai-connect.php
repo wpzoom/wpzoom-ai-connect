@@ -80,7 +80,7 @@ function wpzoom_ai_connect_activate() {
 	if ( false === get_option( WPZOOM_AI_CONNECT_SOURCE_OPTION, false ) ) {
 		add_option( WPZOOM_AI_CONNECT_SOURCE_OPTION, wpzoom_ai_connect_install_source(), '', false );
 	}
-	add_option( 'wpzoom_ai_connect_installed', time(), '', false ); // the setup-help notice counts from here
+	add_option( 'wpzoom_ai_connect_installed', time(), '', false ); // the setup-help notice counts from here.
 
 	if ( ! wp_doing_ajax() && ! wp_doing_cron() && ! ( defined( 'WP_CLI' ) && WP_CLI ) ) {
 		set_transient( 'wpzoom_ai_connect_activated', 1, 60 );
@@ -92,7 +92,7 @@ const WPZOOM_AI_CONNECT_SOURCE_OPTION = 'wpzoom_ai_connect_source';
 
 /** Where the plugin is being activated from: a known installer's AJAX action, or the WordPress screens. */
 function wpzoom_ai_connect_install_source(): string {
-	$source = 'wordpress';
+	$source = 'wordpress'; // phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- A lowercase identifier, not the product name.
 	if ( wp_doing_ajax() ) {
 		$action = isset( $_REQUEST['action'] ) ? sanitize_key( wp_unslash( $_REQUEST['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$known  = array(
@@ -116,7 +116,11 @@ function wpzoom_ai_connect_install_source(): string {
 	return wpzoom_ai_connect_clean_source( (string) apply_filters( 'wpzoom_ai_connect_install_source', $source ) );
 }
 
-/** A source label as the connector accepts it: lowercase letters, digits and dashes, at most 40 characters. */
+/**
+ * A source label as the connector accepts it: lowercase letters, digits and dashes, at most 40 characters.
+ *
+ * @param string $source The source.
+ */
 function wpzoom_ai_connect_clean_source( string $source ): string {
 	return substr( preg_replace( '/[^a-z0-9-]/', '', strtolower( $source ) ), 0, 40 );
 }

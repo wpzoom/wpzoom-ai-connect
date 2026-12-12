@@ -9,13 +9,19 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * The site overview an AI reads first.
+ */
 class WPZOOM_AI_Site {
 
 	/**
+	 * Ability wpzoom/site-overview: the site title, theme, WPZOOM plugins and content counts.
+	 *
 	 * @param mixed $input Unused.
-	 * @return array
+	 *
+	 * @return array The overview.
 	 */
-	public static function overview( $input = null ): array {
+	public static function overview( $input = null ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Ability callbacks receive the input; this one needs none.
 		$theme  = wp_get_theme();
 		$parent = $theme->parent();
 		$author = (string) $theme->get( 'Author' );

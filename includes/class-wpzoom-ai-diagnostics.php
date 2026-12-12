@@ -9,8 +9,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Checks the site for problems that stop the connection or the theme from working.
+ */
 class WPZOOM_AI_Diagnostics {
 
+	/**
+	 * Whether the active theme, or its parent, is made by WPZOOM.
+	 */
 	private static function is_wpzoom_theme(): bool {
 		$theme  = wp_get_theme();
 		$parent = $theme->parent();
@@ -22,6 +28,9 @@ class WPZOOM_AI_Diagnostics {
 		return class_exists( 'WPZOOM' ) || defined( 'WPZOOM_INC' );
 	}
 
+	/**
+	 * The license state of the active WPZOOM theme: name, whether it needs one, and whether it is active.
+	 */
 	public static function license_status(): array {
 		$theme    = wp_get_theme();
 		$template = get_template();
@@ -40,7 +49,7 @@ class WPZOOM_AI_Diagnostics {
 		$key    = (string) get_option( $template . '_license_key', '' );
 		$status = (string) get_option( $template . '_license_key_status', 'inactive' );
 		$last   = get_option( $template . '_license_last_check' );
-		$out['license']       = $status ?: 'inactive';
+		$out['license']       = $status ? $status : 'inactive';
 		$out['key_present']   = '' !== $key;
 		$out['key_hint']      = $key ? '…' . substr( $key, -4 ) : '';
 		$out['license_valid'] = 'valid' === $status;
@@ -54,7 +63,8 @@ class WPZOOM_AI_Diagnostics {
 				$out['last_checked'] = gmdate( 'c', (int) $last['time'] );
 			}
 		}
-		$out['theme_update_status'] = (string) get_option( 'wpzoom_theme_status', '' ) ?: 'unknown';
+		$theme_status                 = (string) get_option( 'wpzoom_theme_status', '' );
+		$out['theme_update_status']   = $theme_status ? $theme_status : 'unknown';
 		$out['manage_url']          = admin_url( 'admin.php?page=wpzoom_license#license' );
 		$out['renew_url']           = 'https://www.wpzoom.com/account/licenses/';
 		$meaning = array(
@@ -71,6 +81,8 @@ class WPZOOM_AI_Diagnostics {
 	}
 
 	/**
+	 * Ability wpzoom/diagnose: checks the site for problems that stop the connection or the theme from working.
+	 *
 	 * @return array { summary: array, checks: array }
 	 */
 	public static function diagnose(): array {
@@ -107,9 +119,10 @@ class WPZOOM_AI_Diagnostics {
 
 		// HTTPS and permalinks.
 		$home = home_url( '/' );
-		$add( 'https', 0 === strpos( $home, 'https://' ) ? 'ok' : 'warn', __( 'Site URL uses HTTPS', 'wpzoom-ai-connect' ), $home, 0 === strpos( $home, 'https://' ) ? '' : __( 'Serve the site over HTTPS; application passwords and most AI connectors need it.', 'wpzoom-ai-connect' ) );
+		$is_https = 0 === strpos( $home, 'https://' );
+		$add( 'https', $is_https ? 'ok' : 'warn', __( 'Site URL uses HTTPS', 'wpzoom-ai-connect' ), $home, $is_https ? '' : __( 'Serve the site over HTTPS; application passwords and most AI connectors need it.', 'wpzoom-ai-connect' ) );
 		$permalinks = (string) get_option( 'permalink_structure' );
-		$add( 'permalinks', $permalinks ? 'ok' : 'warn', __( 'Pretty permalinks', 'wpzoom-ai-connect' ), $permalinks ?: __( 'Plain permalinks (?p=123)', 'wpzoom-ai-connect' ), $permalinks ? '' : __( 'Settings → Permalinks → choose "Post name".', 'wpzoom-ai-connect' ) );
+		$add( 'permalinks', $permalinks ? 'ok' : 'warn', __( 'Pretty permalinks', 'wpzoom-ai-connect' ), $permalinks ? $permalinks : __( 'Plain permalinks (?p=123)', 'wpzoom-ai-connect' ), $permalinks ? '' : __( 'Settings → Permalinks → choose "Post name".', 'wpzoom-ai-connect' ) );
 
 		// Front page.
 		$show_on_front = get_option( 'show_on_front' );
@@ -121,7 +134,7 @@ class WPZOOM_AI_Diagnostics {
 				/* translators: %s: title of the front page */
 				sprintf( __( 'Static front page: %s', 'wpzoom-ai-connect' ), get_the_title( $front_id ) ),
 				/* translators: 1: page ID, 2: page template slug, or "default" */
-				sprintf( __( 'Page %1$d, template: %2$s', 'wpzoom-ai-connect' ), $front_id, get_page_template_slug( $front_id ) ?: 'default' )
+				sprintf( __( 'Page %1$d, template: %2$s', 'wpzoom-ai-connect' ), $front_id, get_page_template_slug( $front_id ) ? get_page_template_slug( $front_id ) : 'default' )
 			);
 		} else {
 			$add( 'front-page', self::is_wpzoom_theme() ? 'warn' : 'info', __( 'Front page shows latest posts', 'wpzoom-ai-connect' ), __( 'WPZOOM demos use a static homepage.', 'wpzoom-ai-connect' ), __( 'Settings → Reading → "A static page" and pick the homepage, or import a starter site.', 'wpzoom-ai-connect' ) );
@@ -189,7 +202,7 @@ class WPZOOM_AI_Diagnostics {
 						$inactive_required[] = $name;
 					}
 				}
-			} catch ( Throwable $e ) {
+			} catch ( Throwable $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- Deliberately empty: the comment inside says why.
 				// The framework class signature changed; skip this check rather than fail.
 			}
 			ob_end_clean();
@@ -204,7 +217,10 @@ class WPZOOM_AI_Diagnostics {
 		}
 
 		// Demo state.
-		$demo = get_theme_mod( 'wpz_demo_imported' ) ?: get_option( 'inspiro_starter_sites_imported_demo_id' );
+		$demo = get_theme_mod( 'wpz_demo_imported' );
+		if ( ! $demo ) {
+			$demo = get_option( 'inspiro_starter_sites_imported_demo_id' );
+		}
 		/* translators: %s: demo ID */
 		$add( 'demo', 'info', $demo ? sprintf( __( 'Imported demo: %s', 'wpzoom-ai-connect' ), $demo ) : __( 'No demo imported', 'wpzoom-ai-connect' ), $demo ? '' : __( 'Starter sites give a complete homepage in one step (wpzoom/list-demos).', 'wpzoom-ai-connect' ) );
 

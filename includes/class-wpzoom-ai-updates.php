@@ -20,6 +20,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Lists the theme and plugin updates that are available.
+ */
 class WPZOOM_AI_Updates {
 
 	/** Option the site owner uses to let the WPZOOM AI Connect connection install theme and plugin updates. Off by default. */
@@ -45,7 +48,12 @@ class WPZOOM_AI_Updates {
 		require_once ABSPATH . 'wp-admin/includes/theme.php';
 	}
 
-	/** Asks WordPress.org and the premium update channels again (they cache for up to 12 hours), for what the user may update. */
+	/**
+	 * Asks WordPress.org and the premium update channels again (they cache for up to 12 hours), for what the user may update.
+	 *
+	 * @param bool $themes Whether to refresh theme updates.
+	 * @param bool $plugins Whether to refresh plugin updates.
+	 */
 	private static function refresh( bool $themes, bool $plugins ): void {
 		if ( $themes ) {
 			delete_site_transient( 'update_themes' );
@@ -57,6 +65,11 @@ class WPZOOM_AI_Updates {
 		}
 	}
 
+	/**
+	 * Where an update downloads from, in plain words.
+	 *
+	 * @param string $package The package address; empty when there is none.
+	 */
 	private static function source( string $package ): string {
 		if ( '' === $package ) {
 			return __( 'no download', 'wpzoom-ai-connect' );
@@ -65,7 +78,13 @@ class WPZOOM_AI_Updates {
 		return false !== strpos( $host, 'wordpress.org' ) ? 'WordPress.org' : $host;
 	}
 
-	/** Why an update without a download package cannot be installed, in plain words. */
+	/**
+	 * Why an update without a download package cannot be installed, in plain words.
+	 *
+	 * @param string $type plugin or theme.
+	 * @param string $name The name of the plugin or theme.
+	 * @param string $author The author of the plugin or theme.
+	 */
 	private static function no_package_reason( string $type, string $name, string $author ): string {
 		if ( 'theme' === $type && false !== stripos( $author, 'wpzoom' ) && class_exists( 'WPZOOM_AI_Diagnostics' ) ) {
 			$license = WPZOOM_AI_Diagnostics::license_status();
@@ -97,7 +116,11 @@ class WPZOOM_AI_Updates {
 		return $out;
 	}
 
-	/** @return array{0: array, 1: array} themes and plugins with the update data WordPress has. */
+	/**
+	 * The available updates, as WordPress holds them.
+	 *
+	 * @return array{0: array, 1: array} Themes and plugins with the update data WordPress has.
+	 */
 	private static function items(): array {
 		$theme_updates  = get_site_transient( 'update_themes' );
 		$plugin_updates = get_site_transient( 'update_plugins' );
@@ -147,7 +170,11 @@ class WPZOOM_AI_Updates {
 		return array( $themes, $plugins );
 	}
 
-	/** wpzoom/list-updates */
+	/**
+	 * Ability wpzoom/list-updates
+	 *
+	 * @param array $in The ability input.
+	 */
 	public static function all( array $in = array() ) {
 		self::load_admin();
 		$can_themes  = current_user_can( 'update_themes' );
@@ -185,12 +212,13 @@ class WPZOOM_AI_Updates {
 			}
 		}
 		$count = count( array_filter( $pending, static function ( $i ) { return ! empty( $i['update'] ); } ) );
+		$plugin_transient = get_site_transient( 'update_plugins' );
 		return array(
 			'wordpress'       => array( 'version' => get_bloginfo( 'version' ), 'update' => $latest, 'note' => $latest ? __( 'WordPress itself is updated in Dashboard → Updates.', 'wpzoom-ai-connect' ) : __( 'Up to date.', 'wpzoom-ai-connect' ) ),
 			'php'             => PHP_VERSION,
 			'updates'         => $count,
 			'items'           => $pending,
-			'last_checked'    => ( $t = get_site_transient( 'update_plugins' ) ) && ! empty( $t->last_checked ) ? gmdate( 'Y-m-d H:i', (int) $t->last_checked ) . ' UTC' : 'unknown',
+			'last_checked'    => ! empty( $plugin_transient->last_checked ) ? gmdate( 'Y-m-d H:i', (int) $plugin_transient->last_checked ) . ' UTC' : 'unknown',
 			'listed'          => array( 'themes' => $can_themes, 'plugins' => $can_plugins ),
 			'update_url'      => self_admin_url( 'update-core.php' ),
 			'ai_can_install'  => self::allowed_for_connection(),
