@@ -59,7 +59,7 @@ The plugin ships no transport, no OAuth and no tokens of its own. The connection
 
 ### Content
 - **Portfolio items, forms and recipe cards** with the WPZOOM plugins you use, including editing existing recipe cards
-- **SEO fields** of Yoast SEO or Rank Math: title, description, focus keyword, the noindex flag, Yoast SEO Premium's synonyms and related keyphrases, and the SEO and readability scores
+- **SEO fields** of Yoast SEO, Rank Math or SEOPress: title, description, focus keyword, the noindex flag, Yoast SEO Premium's synonyms and related keyphrases, and the SEO and readability scores
 - **Site title and tagline**
 
 ### Checkups

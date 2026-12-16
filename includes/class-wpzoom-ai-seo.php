@@ -1,18 +1,20 @@
 <?php
 /**
  * The SEO title, meta description, focus keyword and noindex flag of a post or page, read and set the same way
- * whether the site runs Yoast SEO or Rank Math (Yoast wins when both are active).
+ * whether the site runs Yoast SEO, Rank Math or SEOPress (the first of them in that order when several are active).
  *
- * Both plugins keep these fields in post meta. Yoast's keys start with an underscore (protected meta that the REST
+ * All three keep these fields in post meta. Yoast's keys start with an underscore (protected meta that the REST
  * API will not write), which is one reason this lives in the plugin. Yoast's own WPSEO_Meta is used when it exists,
- * so its sanitizing runs; otherwise, and for Rank Math, plain post meta. An empty string clears a field, which puts
+ * so its sanitizing runs; otherwise, and for Rank Math and SEOPress, plain post meta. An empty string clears a field, which puts
  * the plugin's template back. Canonical URLs, social previews and schema are not covered.
  *
- * Related keyphrases are Yoast SEO Premium's "related keyphrases" or Rank Math's extra focus keywords. Synonyms are
+ * Related keyphrases are Yoast SEO Premium's "related keyphrases", Rank Math's extra focus keywords or SEOPress's
+ * target keywords after the first. Synonyms are
  * Yoast SEO Premium's only. Premium keeps both as JSON, the way its editor saves them: _yoast_wpseo_focuskeywords is
  * [{"keyword","score"}, ...] and _yoast_wpseo_keywordsynonyms is [focus keyphrase synonyms, then one string per
- * related keyphrase], each a comma-separated list. The SEO and readability scores are read only: both plugins work
+ * related keyphrase], each a comma-separated list. The SEO and readability scores are read only: the plugins work
  * them out in the post editor and store them when the post is saved there, so they describe the post as it was then.
+ * SEOPress has no score of its own, only checks: its score here is the share of them that passed, as in its posts list.
  *
  * @package WPZOOM_AI_Connect
  */
@@ -43,15 +45,24 @@ class WPZOOM_AI_SEO {
 	/** Rank Math's post meta keys. */
 	const RANK_MATH_KEYS = array( 'title' => 'rank_math_title', 'description' => 'rank_math_description', 'focus_keyword' => 'rank_math_focus_keyword' );
 
-	/** The active SEO plugin: yoast, rank_math or none. */
+	/** SEOPress's post meta keys. */
+	const SEOPRESS_KEYS = array( 'title' => '_seopress_titles_title', 'description' => '_seopress_titles_desc', 'focus_keyword' => '_seopress_analysis_target_kw' );
+
+	/** The plugins' names as people know them. */
+	const NAMES = array( 'yoast' => 'Yoast SEO', 'rank_math' => 'Rank Math', 'seopress' => 'SEOPress' );
+
+	/** The supported SEO plugins that are active, in the order they are used. */
+	private static function active(): array {
+		return array_keys( array_filter( array(
+			'yoast'     => defined( 'WPSEO_VERSION' ),
+			'rank_math' => defined( 'RANK_MATH_VERSION' ),
+			'seopress'  => defined( 'SEOPRESS_VERSION' ),
+		) ) );
+	}
+
+	/** The SEO plugin whose fields are used: yoast, rank_math, seopress or none. */
 	public static function plugin(): string {
-		if ( defined( 'WPSEO_VERSION' ) ) {
-			return 'yoast';
-		}
-		if ( defined( 'RANK_MATH_VERSION' ) ) {
-			return 'rank_math';
-		}
-		return 'none';
+		return self::active()[0] ?? 'none';
 	}
 
 	/** Whether Yoast SEO Premium is active: synonyms and related keyphrases are its fields. */
@@ -142,9 +153,14 @@ class WPZOOM_AI_SEO {
 		return array( 'score' => $score, 'rating' => $rating );
 	}
 
-	/** Rank Math's focus keywords: a comma-separated list whose first item is the focus keyword. */
-	private static function rank_math_keywords( WP_Post $post ): array {
-		$raw = (string) get_post_meta( $post->ID, self::RANK_MATH_KEYS['focus_keyword'], true );
+	/** The post meta keys of a plugin that keeps its fields in plain post meta: Rank Math or SEOPress. */
+	private static function keys( string $plugin ): array {
+		return 'seopress' === $plugin ? self::SEOPRESS_KEYS : self::RANK_MATH_KEYS;
+	}
+
+	/** Rank Math's focus keywords or SEOPress's target keywords: a comma-separated list, the focus keyword first. */
+	private static function keywords( string $plugin, WP_Post $post ): array {
+		$raw = (string) get_post_meta( $post->ID, self::keys( $plugin )['focus_keyword'], true );
 		return array_values( array_filter( array_map( 'trim', explode( ',', $raw ) ), 'strlen' ) );
 	}
 
@@ -174,14 +190,65 @@ class WPZOOM_AI_SEO {
 		}
 	}
 
+	/** One of SEOPress's own services, or null when this version does not have it. */
+	private static function seopress( string $service, string $method ) {
+		$object = function_exists( 'seopress_get_service' ) ? seopress_get_service( $service ) : null;
+		return is_object( $object ) && method_exists( $object, $method ) ? $object : null;
+	}
+
+	/** SEOPress's choice for the post: "yes" is noindex, "index" is indexed whatever the post type says, "" the default. */
+	private static function seopress_choice( WP_Post $post ): string {
+		$value = get_post_meta( $post->ID, '_seopress_robots_index', true );
+		return true === $value || 'yes' === $value ? 'yes' : ( 'index' === $value ? 'index' : '' );
+	}
+
+	/** Whether SEOPress hides the whole site, whatever a post says. */
+	private static function seopress_site_noindex(): bool {
+		$options = self::seopress( 'TitleOption', 'getTitleNoIndex' );
+		return $options && (bool) $options->getTitleNoIndex();
+	}
+
+	/** SEOPress's last analysis of the post as the share of its checks that passed; null when there is none to count. */
+	private static function seopress_score( WP_Post $post ): ?array {
+		$helper = '\SEOPress\Helpers\ContentAnalysis';
+		$stored = self::seopress( 'ContentAnalysisRepository', 'getScoresForPostIds' );
+		if ( ! $stored || ! method_exists( $helper, 'getScoreSummary' ) ) {
+			return null;
+		}
+		try {
+			$checks  = $stored->getScoresForPostIds( array( $post->ID ) )[ $post->ID ] ?? null;
+			$ignored = method_exists( $helper, 'getIgnoredChecksForPostIds' ) ? (array) ( $helper::getIgnoredChecksForPostIds( array( $post->ID ) )[ $post->ID ] ?? array() ) : array();
+			$summary = is_array( $checks ) ? $helper::getScoreSummary( array_diff_key( $checks, array_flip( $ignored ) ) ) : array();
+		} catch ( \Throwable $e ) {
+			return null;
+		}
+		if ( empty( $summary['total'] ) ) {
+			return null;
+		}
+		$passed = (int) $summary['passed'];
+		$total  = (int) $summary['total'];
+		return array( 'score' => (int) floor( 100 * $passed / $total ), 'rating' => $passed === $total ? 'good' : 'needs improvement', 'checks_passed' => $passed, 'checks_total' => $total );
+	}
+
 	/** Whether the site default for this post type hides it from search engines. */
 	private static function default_noindex( string $plugin, WP_Post $post ): bool {
 		if ( 'yoast' === $plugin ) {
 			return class_exists( 'WPSEO_Options' ) && method_exists( 'WPSEO_Options', 'get' ) && (bool) WPSEO_Options::get( 'noindex-' . $post->post_type, false );
 		}
+		if ( 'seopress' === $plugin ) {
+			$options = self::seopress( 'TitleOption', 'getSingleCptNoIndex' );
+			return self::seopress_site_noindex() || ( $options && (bool) $options->getSingleCptNoIndex( $post->ID ) );
+		}
 		$custom = self::rank_math_setting( "titles.pt_{$post->post_type}_custom_robots" );
 		$robots = $custom ? self::rank_math_setting( "titles.pt_{$post->post_type}_robots" ) : self::rank_math_setting( 'titles.robots_global' );
 		return is_array( $robots ) && in_array( 'noindex', $robots, true );
+	}
+
+	/** The keywords after the first as related keyphrases, for the plugins that keep no synonyms or scores with them. */
+	private static function plain_related( array $keywords ): array {
+		return array_map( static function ( $keyphrase ) {
+			return array( 'keyphrase' => $keyphrase, 'synonyms' => '', 'score' => null );
+		}, array_slice( $keywords, 1 ) );
 	}
 
 	/** The four fields as stored, plus whether noindex follows the site default. */
@@ -202,10 +269,24 @@ class WPZOOM_AI_SEO {
 			}, self::yoast_related( $post ) );
 			$values['seo_score']         = self::score( self::yoast_value( $post, 'linkdex' ), self::YOAST_BOUNDS );
 			$values['readability_score'] = self::score( self::yoast_value( $post, 'content_score' ), self::YOAST_BOUNDS );
+		} elseif ( 'seopress' === $plugin ) {
+			$choice   = self::seopress_choice( $post );
+			$default  = '' === $choice;
+			$keywords = self::keywords( $plugin, $post );
+			$values   = array(
+				'title'             => (string) get_post_meta( $post->ID, self::SEOPRESS_KEYS['title'], true ),
+				'description'       => (string) get_post_meta( $post->ID, self::SEOPRESS_KEYS['description'], true ),
+				'focus_keyword'     => $keywords[0] ?? '',
+				'noindex'           => 'yes' === $choice || self::seopress_site_noindex() || ( self::default_noindex( $plugin, $post ) && ! ( 'index' === $choice && class_exists( '\SEOPress\Helpers\Metas\RobotIndex' ) ) ),
+				'synonyms'          => '',
+				'related'           => self::plain_related( $keywords ),
+				'seo_score'         => self::seopress_score( $post ),
+				'readability_score' => null,
+			);
 		} else {
 			$robots   = self::rank_math_robots( $post );
 			$default  = ! in_array( 'noindex', $robots, true ) && ! in_array( 'index', $robots, true );
-			$keywords = self::rank_math_keywords( $post );
+			$keywords = self::keywords( $plugin, $post );
 			$values   = array(
 				'title'         => (string) get_post_meta( $post->ID, self::RANK_MATH_KEYS['title'], true ),
 				'description'   => (string) get_post_meta( $post->ID, self::RANK_MATH_KEYS['description'], true ),
@@ -213,9 +294,7 @@ class WPZOOM_AI_SEO {
 				'noindex'       => $default ? self::default_noindex( $plugin, $post ) : in_array( 'noindex', $robots, true ),
 			);
 			$values['synonyms']          = '';
-			$values['related']           = array_map( static function ( $keyphrase ) {
-				return array( 'keyphrase' => $keyphrase, 'synonyms' => '', 'score' => null );
-			}, array_slice( $keywords, 1 ) );
+			$values['related']           = self::plain_related( $keywords );
 			$values['seo_score']         = self::score( get_post_meta( $post->ID, 'rank_math_seo_score', true ), self::RANK_MATH_BOUNDS );
 			$values['readability_score'] = null;
 		}
@@ -235,6 +314,19 @@ class WPZOOM_AI_SEO {
 				return self::rendered( $template, static function ( $text ) use ( $post ) {
 					return wpseo_replace_vars( $text, $post );
 				} );
+			}
+			if ( 'seopress' === $plugin ) {
+				// The whole value SEOPress prints: the post's own, else the post type's template, else SEOPress's default.
+				$meta = self::seopress( 'title' === $field ? 'TitleMeta' : 'DescriptionMeta', 'getValue' );
+				$page = self::seopress( 'ContextPage', 'buildContextWithCurrentId' );
+				if ( ! $meta || ! $page ) {
+					return null;
+				}
+				$context = $page->buildContextWithCurrentId( $post->ID );
+				$context->setPostById( $post->ID );
+				$context->setIsSingle( true );
+				$text = self::shown( (string) $meta->getValue( $context->getContext() ) );
+				return '' === $text ? null : $text;
 			}
 			if ( ! class_exists( '\RankMath\Helper' ) || ! method_exists( '\RankMath\Helper', 'replace_vars' ) ) {
 				return null;
@@ -274,7 +366,7 @@ class WPZOOM_AI_SEO {
 		if ( 'yoast' === $plugin && ( self::yoast_premium() || '' !== $values['synonyms'] ) ) {
 			$out['synonyms'] = self::text( $values['synonyms'] );
 		}
-		if ( 'rank_math' === $plugin || self::yoast_premium() || $values['related'] ) {
+		if ( 'yoast' !== $plugin || self::yoast_premium() || $values['related'] ) {
 			$out['related_keyphrases'] = array_map( array( __CLASS__, 'related_out' ), $values['related'] );
 		}
 		foreach ( array( 'seo_score', 'readability_score' ) as $score ) {
@@ -296,8 +388,23 @@ class WPZOOM_AI_SEO {
 		$out['link']                 = get_permalink( $post );
 		$out['edit_url']             = get_edit_post_link( $post->ID, 'raw' );
 		$notes                       = array();
-		if ( 'yoast' === $plugin && defined( 'RANK_MATH_VERSION' ) ) {
-			$notes[] = __( 'Yoast SEO and Rank Math are both active; these are the Yoast SEO values.', 'wpzoom-ai-connect' );
+		$name   = self::NAMES[ $plugin ];
+		$active = self::active();
+		if ( count( $active ) > 1 ) {
+			/* translators: 1: names of SEO plugins, e.g. "Yoast SEO, Rank Math", 2: the one whose values these are */
+			$notes[] = sprintf( __( 'More than one SEO plugin is active (%1$s); these are the %2$s values.', 'wpzoom-ai-connect' ), implode( ', ', array_map( static function ( $id ) {
+				return self::NAMES[ $id ];
+			}, $active ) ), $name );
+		}
+		if ( 'seopress' === $plugin ) {
+			if ( self::seopress_site_noindex() ) {
+				$notes[] = __( 'SEOPress is set to hide the whole site from search engines (SEO → Titles & Metas → Advanced), whatever a single post says.', 'wpzoom-ai-connect' );
+			} elseif ( $out['noindex'] && 'index' === self::seopress_choice( $post ) ) {
+				$notes[] = __( 'This version of SEOPress cannot show a single post when its post type is hidden from search engines. Update SEOPress, or change the post type in SEO → Titles & Metas.', 'wpzoom-ai-connect' );
+			}
+			if ( function_exists( 'seopress_get_toggle_option' ) && '1' !== (string) seopress_get_toggle_option( 'titles' ) ) {
+				$notes[] = __( 'SEOPress\'s Titles & Metas feature is switched off, so it does not use these fields on the site until someone switches it on in the SEOPress dashboard.', 'wpzoom-ai-connect' );
+			}
 		}
 		if ( $out['title_too_long'] ) {
 			$notes[] = sprintf( /* translators: %d: number of characters */ __( 'The title is longer than %d characters, so search results may cut it.', 'wpzoom-ai-connect' ), self::TITLE_MAX );
@@ -308,12 +415,13 @@ class WPZOOM_AI_SEO {
 		if ( '0' === (string) get_option( 'blog_public' ) ) {
 			$notes[] = __( 'WordPress is set to discourage search engines from indexing the whole site (Settings → Reading).', 'wpzoom-ai-connect' );
 		}
-		$name = 'yoast' === $plugin ? 'Yoast SEO' : 'Rank Math';
-		if ( isset( $out['seo_score'] ) || isset( $out['readability_score'] ) ) {
-			/* translators: %s: Yoast SEO or Rank Math */
+		if ( 'seopress' === $plugin && isset( $out['seo_score'] ) ) {
+			$notes[] = __( 'The score is the share of SEOPress\'s checks the post passed the last time SEOPress analyzed it. Changes made since then are not in it.', 'wpzoom-ai-connect' );
+		} elseif ( isset( $out['seo_score'] ) || isset( $out['readability_score'] ) ) {
+			/* translators: %s: the SEO plugin, e.g. Yoast SEO */
 			$notes[] = sprintf( __( 'The scores are the ones %s worked out the last time the post was saved in the WordPress editor. Changes made since then, here or anywhere else, are not in them until someone opens the post in the editor and saves it.', 'wpzoom-ai-connect' ), $name );
 		} else {
-			/* translators: %s: Yoast SEO or Rank Math */
+			/* translators: %s: the SEO plugin, e.g. Yoast SEO */
 			$notes[] = sprintf( __( '%s has no scores for this post yet: it works them out when the post is saved in the WordPress editor.', 'wpzoom-ai-connect' ), $name );
 		}
 		if ( $notes ) {
@@ -361,7 +469,7 @@ class WPZOOM_AI_SEO {
 			'noindex'        => $hidden,
 			'search_engines' => $hidden ? __( 'WordPress is set to discourage search engines from indexing the whole site (Settings → Reading).', 'wpzoom-ai-connect' ) : __( 'Search engines may show this page.', 'wpzoom-ai-connect' ),
 			'link'           => get_permalink( $post ),
-			'note'           => __( 'No SEO plugin is active, so there are no SEO fields. Search engines use the post title and usually a snippet of its text, shown here as title and description (the excerpt). Install Yoast SEO or Rank Math to set them.', 'wpzoom-ai-connect' ),
+			'note'           => __( 'No SEO plugin is active, so there are no SEO fields. Search engines use the post title and usually a snippet of its text, shown here as title and description (the excerpt). Install Yoast SEO, Rank Math or SEOPress to set them.', 'wpzoom-ai-connect' ),
 		);
 	}
 
@@ -373,7 +481,7 @@ class WPZOOM_AI_SEO {
 		}
 		$plugin = self::plugin();
 		if ( 'none' === $plugin ) {
-			return new WP_Error( 'wpzoom_no_seo_plugin', __( 'No SEO plugin is active, so there are no SEO fields to set. Install and activate Yoast SEO or Rank Math (Plugins → Add New), then try again. Until then search engines use the post title and text.', 'wpzoom-ai-connect' ), array( 'status' => 400 ) );
+			return new WP_Error( 'wpzoom_no_seo_plugin', __( 'No SEO plugin is active, so there are no SEO fields to set. Install and activate Yoast SEO, Rank Math or SEOPress (Plugins → Add New), then try again. Until then search engines use the post title and text.', 'wpzoom-ai-connect' ), array( 'status' => 400 ) );
 		}
 		$given = array_intersect_key( $in, array_flip( self::FIELDS ) );
 		if ( ! $given ) {
@@ -388,8 +496,9 @@ class WPZOOM_AI_SEO {
 		if ( 'yoast' === $plugin && ! self::yoast_premium() && ( null !== $synonyms || null !== $related ) ) {
 			return new WP_Error( 'wpzoom_needs_yoast_premium', __( 'Synonyms and related keyphrases are Yoast SEO Premium fields, and Yoast SEO Premium is not active on this site. The other fields (title, description, focus_keyword, noindex) work with the free Yoast SEO.', 'wpzoom-ai-connect' ), array( 'status' => 400 ) );
 		}
-		if ( 'rank_math' === $plugin && $with_synonyms ) {
-			return new WP_Error( 'wpzoom_no_synonyms', __( 'Rank Math has no keyphrase synonyms; leave synonyms out. Related keyphrases are Rank Math\'s extra focus keywords and can be set.', 'wpzoom-ai-connect' ), array( 'status' => 400 ) );
+		if ( 'yoast' !== $plugin && $with_synonyms ) {
+			/* translators: %s: the SEO plugin, Rank Math or SEOPress */
+			return new WP_Error( 'wpzoom_no_synonyms', sprintf( __( '%s has no keyphrase synonyms; leave synonyms out. Related keyphrases are its extra keywords and can be set.', 'wpzoom-ai-connect' ), self::NAMES[ $plugin ] ), array( 'status' => 400 ) );
 		}
 
 		$before = self::read( $plugin, $post );
@@ -402,13 +511,14 @@ class WPZOOM_AI_SEO {
 		}
 		if ( 'yoast' === $plugin && ( null !== $synonyms || null !== $related ) ) {
 			self::yoast_write_keyphrases( $post, $synonyms, $related );
-		} elseif ( 'rank_math' === $plugin && null !== $related ) {
-			$keywords = self::rank_math_keywords( $post );
-			$focus    = $keywords[0] ?? '';
+		} elseif ( 'yoast' !== $plugin && null !== $related ) {
+			$keywords = self::keywords( $plugin, $post );
+			// Clearing the focus keyword moved the next one up: with a new list in the same call, it is not kept.
+			$focus    = array_key_exists( 'focus_keyword', $given ) && '' === self::text( $given['focus_keyword'] ) ? '' : ( $keywords[0] ?? '' );
 			$rest     = array_values( array_filter( array_column( $related, 'keyphrase' ), static function ( $k ) use ( $focus ) {
 				return strtolower( $k ) !== strtolower( $focus );
 			} ) );
-			self::meta_write( $post, self::RANK_MATH_KEYS['focus_keyword'], implode( ',', '' === $focus ? $rest : array_merge( array( $focus ), $rest ) ) );
+			self::meta_write( $post, self::keys( $plugin )['focus_keyword'], implode( ',', '' === $focus ? $rest : array_merge( array( $focus ), $rest ) ) );
 		}
 		clean_post_cache( $post->ID );
 
@@ -430,7 +540,7 @@ class WPZOOM_AI_SEO {
 			$saved .= ' ' . ( null === $given['noindex']
 				/* translators: %s: the page's search engine visibility, e.g. "search engines may show this page." */
 				? sprintf( __( 'Search engine visibility is back to the site default: %s', 'wpzoom-ai-connect' ), lcfirst( $out['search_engines'] ) )
-				: ( $given['noindex'] ? __( 'This page is now hidden from search engines; it drops out of search results over the coming days or weeks.', 'wpzoom-ai-connect' ) : __( 'This page may now appear in search results again.', 'wpzoom-ai-connect' ) ) );
+				: ( $given['noindex'] ? __( 'This page is now hidden from search engines; it drops out of search results over the coming days or weeks.', 'wpzoom-ai-connect' ) : ( $out['noindex'] ? __( 'The page is still hidden from search engines.', 'wpzoom-ai-connect' ) : __( 'This page may now appear in search results again.', 'wpzoom-ai-connect' ) ) ) );
 		}
 		$out['note'] = $saved . ( isset( $out['note'] ) ? ' ' . $out['note'] : '' );
 		return $out;
@@ -454,9 +564,9 @@ class WPZOOM_AI_SEO {
 			if ( '' === $keyphrase || isset( $seen[ $key ] ) ) {
 				continue;
 			}
-			if ( 'rank_math' === $plugin && false !== strpos( $keyphrase, ',' ) ) {
-				/* translators: %s: a keyphrase */
-				return new WP_Error( 'wpzoom_invalid_related', sprintf( __( 'Rank Math keeps its focus keywords as a comma-separated list, so a keyphrase cannot contain a comma: "%s".', 'wpzoom-ai-connect' ), $keyphrase ), array( 'status' => 400 ) );
+			if ( 'yoast' !== $plugin && false !== strpos( $keyphrase, ',' ) ) {
+				/* translators: 1: the SEO plugin, Rank Math or SEOPress, 2: a keyphrase */
+				return new WP_Error( 'wpzoom_invalid_related', sprintf( __( '%1$s keeps its keywords as a comma-separated list, so a keyphrase cannot contain a comma: "%2$s".', 'wpzoom-ai-connect' ), self::NAMES[ $plugin ], $keyphrase ), array( 'status' => 400 ) );
 			}
 			$seen[ $key ] = true;
 			$related[]    = array(
@@ -504,20 +614,24 @@ class WPZOOM_AI_SEO {
 			return;
 		}
 		if ( 'focus_keyword' === $field ) {
-			// Rank Math keeps several keywords; the first is the focus keyword. Replace that one and keep the rest.
-			$keywords = self::rank_math_keywords( $post );
+			// Rank Math and SEOPress keep several keywords; the first is the focus keyword. Replace that one, keep the rest.
+			$keywords = self::keywords( $plugin, $post );
 			$rest     = array_values( array_filter( array_slice( $keywords, 1 ), static function ( $k ) use ( $value ) {
 				return strtolower( $k ) !== strtolower( $value );
 			} ) );
 			$value    = implode( ',', '' === $value ? $rest : array_merge( array( $value ), $rest ) );
 		}
-		self::meta_write( $post, self::RANK_MATH_KEYS[ $field ], $value );
+		self::meta_write( $post, self::keys( $plugin )[ $field ], $value );
 	}
 
 	/** true: noindex; false: index; null: the site default. Rank Math's other robots values are left alone. */
 	private static function write_noindex( string $plugin, WP_Post $post, ?bool $noindex ): void {
 		if ( 'yoast' === $plugin ) {
 			self::yoast_write( $post, 'meta-robots-noindex', null === $noindex ? '' : ( $noindex ? '1' : '2' ) );
+			return;
+		}
+		if ( 'seopress' === $plugin ) {
+			self::meta_write( $post, '_seopress_robots_index', null === $noindex ? '' : ( $noindex ? 'yes' : 'index' ) );
 			return;
 		}
 		$robots = array_values( array_diff( self::rank_math_robots( $post ), array( 'noindex', 'index' ) ) );

@@ -2,7 +2,7 @@
 /**
  * Registers the third wave of wpzoom/* abilities, picked from what WPZOOM support answers most:
  * Additional CSS, the older Theme Options panel, available updates, editing existing Recipe Card recipes, the
- * Yoast SEO or Rank Math fields of a post, the site title and tagline, and a check of a page for common
+ * Yoast SEO, Rank Math or SEOPress fields of a post, the site title and tagline, and a check of a page for common
  * accessibility problems.
  *
  * @package WPZOOM_AI_Connect
@@ -300,7 +300,7 @@ function wpzoom_ai_connect_register_site_abilities() {
 		'meta'                => $meta( false, true, true ),
 	) );
 
-	/* ----- SEO fields (Yoast SEO or Rank Math) ----- */
+	/* ----- SEO fields (Yoast SEO, Rank Math or SEOPress) ----- */
 
 	// The post's own capability: an editor may change a page's SEO fields, a contributor someone else's may not. For
 	// an id with no post, edit_posts lets the ability answer "no post with this id" instead of a permission error.
@@ -311,7 +311,7 @@ function wpzoom_ai_connect_register_site_abilities() {
 
 	wp_register_ability( 'wpzoom/get-seo', array(
 		'label'               => __( 'Read the SEO fields and scores of a post', 'wpzoom-ai-connect' ),
-		'description'         => __( 'Reads a post\'s Yoast SEO or Rank Math fields: SEO title, meta description, focus keyword and noindex (an empty string means the plugin\'s template applies), plus rendered_title and rendered_description as a search result shows them. Flags a title over 60 or a description over 160 characters. Also related_keyphrases, synonyms (Yoast SEO Premium) and seo_score and readability_score from the last save in the editor. With neither plugin active it returns plugin "none". Changes nothing.', 'wpzoom-ai-connect' ),
+		'description'         => __( 'Reads a post\'s Yoast SEO, Rank Math or SEOPress fields: SEO title, meta description, focus keyword and noindex (an empty string means the plugin\'s template applies), plus rendered_title and rendered_description as a search result shows them. Flags a title over 60 or a description over 160 characters. Also related_keyphrases, synonyms (Yoast SEO Premium) and seo_score and readability_score from the last save in the editor. With none of them active it returns plugin "none". Changes nothing.', 'wpzoom-ai-connect' ),
 		'category'            => 'wpzoom',
 		'input_schema'        => $input(
 			array( 'post_id' => $int( __( 'The post or page, e.g. 2', 'wpzoom-ai-connect' ) ) ),
@@ -327,7 +327,7 @@ function wpzoom_ai_connect_register_site_abilities() {
 
 	wp_register_ability( 'wpzoom/update-seo', array(
 		'label'               => __( 'Edit the SEO title, description, keyphrases or noindex', 'wpzoom-ai-connect' ),
-		'description'         => /* translators: %%title%% and %title% are SEO plugin template variables: keep them as they are. */ __( 'Sets the Yoast SEO or Rank Math fields of a post or page: SEO title, meta description, focus keyword, noindex, and with Yoast SEO Premium the focus keyphrase\'s synonyms and the related keyphrases (Rank Math: its extra focus keywords, no synonyms). Scores are not set here: the SEO plugin works them out when the post is saved in the WordPress editor. Pass only what changes: fields not passed are left alone, and an empty string clears a field back to the plugin\'s template. Template variables such as %%title%% (Yoast) or %title% (Rank Math) are kept. A title over 60 characters or a description over 160 is saved and flagged (title_too_long, description_too_long), so shorten it if that happens. noindex: true hides the page from search engines, a big change for a public page; null puts back the site default. Returns the fields after the change and their previous values. Fails when neither plugin is active. Canonical URLs, social previews and schema are not covered. Overwrites the current values, so confirm with the user first.', 'wpzoom-ai-connect' ),
+		'description'         => /* translators: %%title%% and %title% are SEO plugin template variables: keep them as they are. */ __( 'Sets the Yoast SEO, Rank Math or SEOPress fields of a post or page: SEO title, meta description, focus keyword, noindex, and with Yoast SEO Premium the focus keyphrase\'s synonyms and the related keyphrases (Rank Math and SEOPress: their extra keywords, no synonyms). Scores are not set here: the SEO plugin works them out when the post is saved in the WordPress editor. Pass only what changes: fields not passed are left alone, and an empty string clears a field back to the plugin\'s template. Template variables such as %%title%% (Yoast), %title% (Rank Math) or %%post_title%% (SEOPress) are kept. A title over 60 characters or a description over 160 is saved and flagged (title_too_long, description_too_long), so shorten it if that happens. noindex: true hides the page from search engines, a big change for a public page; null puts back the site default. Returns the fields after the change and their previous values. Fails when none of them is active. Canonical URLs, social previews and schema are not covered. Overwrites the current values, so confirm with the user first.', 'wpzoom-ai-connect' ),
 		'category'            => 'wpzoom',
 		'input_schema'        => $input(
 			array(
@@ -339,7 +339,7 @@ function wpzoom_ai_connect_register_site_abilities() {
 				'related_keyphrases' => array(
 					'type'        => 'array',
 					'maxItems'    => 4,
-					'description' => __( 'Up to 4 related keyphrases besides the focus keyphrase (Yoast SEO Premium, or Rank Math\'s extra focus keywords). Replaces the whole list: include every one to keep, [] removes them all. An item without synonyms keeps the synonyms it already has', 'wpzoom-ai-connect' ),
+					'description' => __( 'Up to 4 related keyphrases besides the focus keyphrase (Yoast SEO Premium, or the extra keywords of Rank Math and SEOPress). Replaces the whole list: include every one to keep, [] removes them all. An item without synonyms keeps the synonyms it already has', 'wpzoom-ai-connect' ),
 					'items'       => array(
 						'type'                 => 'object',
 						'properties'           => array(
