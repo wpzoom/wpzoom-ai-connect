@@ -222,7 +222,7 @@ class WPZOOM_AI_Sections {
 			$unmet = array_diff( isset( $meta[ $id ]['needs'] ) ? (array) $meta[ $id ]['needs'] : array(), $has );
 			if ( $unmet ) {
 				$out['skipped'][ $id ] = sprintf(
-					/* translators: %s: what the section needs, e.g. "the Icon Block plugin". */
+					/* translators: %s: what the section needs, e.g. "the Icon Block plugin"; several are separated by semicolons */
 					__( 'needs %s', 'wpzoom-ai-connect' ),
 					implode( '; ', array_map( array( __CLASS__, 'describe_need' ), $unmet ) )
 				);
