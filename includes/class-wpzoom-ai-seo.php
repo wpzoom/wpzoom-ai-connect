@@ -251,6 +251,10 @@ class WPZOOM_AI_SEO {
 			return self::aioseo_too_old();
 		}
 		try {
+			// All in One SEO asks for its own SEO access too, which it may limit to some roles (All in One SEO → Settings → Access Control).
+			if ( isset( aioseo()->access ) && method_exists( aioseo()->access, 'hasAccess' ) && ! aioseo()->access->hasAccess( 'aioseo_page_general_settings' ) ) {
+				return new WP_Error( 'wpzoom_aioseo_no_access', __( 'All in One SEO does not let the WordPress user this site is connected with change SEO settings. An administrator can allow it in All in One SEO → Settings → Access Control, or connect the site with an administrator account.', 'wpzoom-ai-connect' ), array( 'status' => 403 ) );
+			}
 			$data = $service->getSeoData( $post->ID );
 		} catch ( \Throwable $e ) {
 			return new WP_Error( 'wpzoom_aioseo_failed', __( 'All in One SEO could not read the SEO fields of this post.', 'wpzoom-ai-connect' ), array( 'status' => 500 ) );
@@ -262,30 +266,39 @@ class WPZOOM_AI_SEO {
 		return new WP_Error( 'wpzoom_aioseo_too_old', __( 'This version of All in One SEO is too old to change SEO fields from here. Update All in One SEO (Dashboard → Updates), then try again.', 'wpzoom-ai-connect' ), array( 'status' => 400 ) );
 	}
 
+	/** The robots flags All in One SEO's settings give a post that follows the defaults. */
+	const AIOSEO_FLAGS = array( 'noindex', 'nofollow', 'noarchive', 'nosnippet', 'noimageindex', 'notranslate', 'noodp' );
+
 	/**
-	 * Whether All in One SEO's settings hide this post type from search engines, the way its robots tag works it out
-	 * for a post that follows the defaults: the post type's own setting, else the site-wide one.
+	 * The robots flags All in One SEO's settings give this post type, the way its robots tag works them out for a post
+	 * that follows the defaults: the post type's own setting, else the site-wide one. All false when unreadable.
 	 */
-	private static function aioseo_default_noindex( WP_Post $post ): bool {
+	private static function aioseo_default_robots( WP_Post $post ): array {
+		$flags = array_fill_keys( self::AIOSEO_FLAGS, false );
 		try {
-			$types = aioseo()->dynamicOptions->noConflict( true )->searchAppearance->postTypes;
-			$robots = null;
-			if ( $types->has( $post->post_type, false ) ) {
-				$type = $types->{$post->post_type};
-				if ( ! $type->show ) {
-					return true;
-				}
-				if ( $type->has( 'advanced', false ) && $type->advanced->has( 'robotsMeta', false ) ) {
-					$robots = $type->advanced->robotsMeta->all();
-				}
-			}
+			// Read as arrays: All in One SEO's option objects keep track of where a chain is, so a saved reference wanders.
+			$types  = (array) aioseo()->dynamicOptions->noConflict( true )->searchAppearance->postTypes->all();
+			$type   = isset( $types[ $post->post_type ] ) && is_array( $types[ $post->post_type ] ) ? $types[ $post->post_type ] : array();
+			$hidden = array_key_exists( 'show', $type ) && ! $type['show'];
+			$robots = isset( $type['advanced']['robotsMeta'] ) && is_array( $type['advanced']['robotsMeta'] ) ? $type['advanced']['robotsMeta'] : null;
 			if ( ! $robots || ! empty( $robots['default'] ) ) {
-				$robots = aioseo()->options->searchAppearance->advanced->globalRobotsMeta->all();
+				$robots = (array) aioseo()->options->noConflict()->searchAppearance->advanced->globalRobotsMeta->all();
 			}
-			return empty( $robots['default'] ) && ! empty( $robots['noindex'] );
+			if ( empty( $robots['default'] ) ) {
+				foreach ( self::AIOSEO_FLAGS as $flag ) {
+					$flags[ $flag ] = ! empty( $robots[ $flag ] );
+				}
+			}
+			$flags['noindex'] = $flags['noindex'] || $hidden;
 		} catch ( \Throwable $e ) {
-			return false;
+			return $flags;
 		}
+		return $flags;
+	}
+
+	/** Whether All in One SEO's settings hide this post type from search engines. */
+	private static function aioseo_default_noindex( WP_Post $post ): bool {
+		return self::aioseo_default_robots( $post )['noindex'];
 	}
 
 	/** Whether the site default for this post type hides it from search engines. */
@@ -720,7 +733,7 @@ class WPZOOM_AI_SEO {
 	/**
 	 * The fields passed, saved through All in One SEO's own service in one go. An empty string clears a field (null to
 	 * All in One SEO), which puts its template back. noindex null goes back to the defaults; true or false sets the
-	 * post's own robots settings, whose other flags (nofollow and the like) are then the post's own and stay as they were.
+	 * post's own robots settings, starting from the defaults' other flags (nofollow and the like) when it followed them.
 	 */
 	private static function aioseo_write( WP_Post $post, array $given, ?array $related ) {
 		$fields = array();
@@ -730,14 +743,29 @@ class WPZOOM_AI_SEO {
 				$fields[ $theirs ] = '' === $value ? null : $value;
 			}
 		}
-		if ( null !== $related ) {
-			$focus                           = array_key_exists( 'focus_keyword', $given ) ? self::text( $given['focus_keyword'] ) : (string) ( self::read( 'aioseo', $post )['focus_keyword'] );
-			$fields['additional_keyphrases'] = array_values( array_filter( array_column( $related, 'keyphrase' ), static function ( $k ) use ( $focus ) {
+		$focus = array_key_exists( 'focus_keyword', $given ) ? self::text( $given['focus_keyword'] ) : null;
+		if ( null !== $related || ( null !== $focus && '' !== $focus ) ) {
+			// The list passed, else the one there now (when only the focus changed): without the focus keyphrase in it.
+			$now   = null === $related ? self::read( 'aioseo', $post ) : null;
+			$list  = null === $related ? array_column( $now['related'], 'keyphrase' ) : array_column( $related, 'keyphrase' );
+			$focus = null !== $focus ? $focus : (string) self::read( 'aioseo', $post )['focus_keyword'];
+			$rest  = array_values( array_filter( $list, static function ( $k ) use ( $focus ) {
 				return strtolower( $k ) !== strtolower( $focus );
 			} ) );
+			if ( null !== $related || count( $rest ) !== count( $list ) ) {
+				$fields['additional_keyphrases'] = $rest;
+			}
 		}
 		if ( array_key_exists( 'noindex', $given ) ) {
-			$fields['robots'] = null === $given['noindex'] ? array( 'use_default' => true ) : array( 'use_default' => false, 'noindex' => (bool) $given['noindex'] );
+			if ( null === $given['noindex'] ) {
+				$fields['robots'] = array( 'use_default' => true );
+			} else {
+				// Leaving the defaults: the post's own flags start as the defaults it had, so nofollow and the like carry on.
+				$current          = self::aioseo_snapshot( $post );
+				$own              = is_array( $current ) && isset( $current['robots'] ) && is_array( $current['robots'] ) ? $current['robots'] : array();
+				$flags            = ! isset( $own['use_default'] ) || $own['use_default'] ? self::aioseo_default_robots( $post ) : array();
+				$fields['robots'] = array_merge( $flags, array( 'use_default' => false, 'noindex' => (bool) $given['noindex'] ) );
+			}
 		}
 		try {
 			$result = self::aioseo_service()->updateSeoData( $post->ID, $fields );
