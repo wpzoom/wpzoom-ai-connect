@@ -1,15 +1,17 @@
 <?php
 /**
  * The SEO title, meta description, focus keyword and noindex flag of a post or page, read and set the same way
- * whether the site runs Yoast SEO, Rank Math or SEOPress (the first of them in that order when several are active).
+ * whether the site runs Yoast SEO, Rank Math, SEOPress or All in One SEO (the first of them in that order when several
+ * are active).
  *
- * All three keep these fields in post meta. Yoast's keys start with an underscore (protected meta that the REST
+ * All in One SEO keeps its fields in a table of its own and is read and written through its own PostSeoService (4.9.8+),
+ * so its sanitizing and the columns its editor reads stay in step. The other three keep these fields in post meta. Yoast's keys start with an underscore (protected meta that the REST
  * API will not write), which is one reason this lives in the plugin. Yoast's own WPSEO_Meta is used when it exists,
  * so its sanitizing runs; otherwise, and for Rank Math and SEOPress, plain post meta. An empty string clears a field, which puts
  * the plugin's template back. Canonical URLs, social previews and schema are not covered.
  *
  * Related keyphrases are Yoast SEO Premium's "related keyphrases", Rank Math's extra focus keywords or SEOPress's
- * target keywords after the first. Synonyms are
+ * target keywords after the first, or All in One SEO's additional keyphrases. Synonyms are
  * Yoast SEO Premium's only. Premium keeps both as JSON, the way its editor saves them: _yoast_wpseo_focuskeywords is
  * [{"keyword","score"}, ...] and _yoast_wpseo_keywordsynonyms is [focus keyphrase synonyms, then one string per
  * related keyphrase], each a comma-separated list. The SEO and readability scores are read only: the plugins work
@@ -38,6 +40,11 @@ class WPZOOM_AI_SEO {
 	/** Where a 0-100 score turns from "needs improvement" to "ok", and from "ok" to "good". */
 	const YOAST_BOUNDS     = array( 40, 70 );
 	const RANK_MATH_BOUNDS = array( 50, 80 );
+	/** All in One SEO's TruSEO: 80 and up is good, 50 to 79 okay. */
+	const AIOSEO_BOUNDS = array( 49, 79 );
+
+	/** All in One SEO's service for a post's SEO fields (4.9.8 and later). */
+	const AIOSEO_SERVICE = '\\AIOSEO\\Plugin\\Common\\Services\\PostSeoService';
 
 	/** Yoast's WPSEO_Meta keys, without the _yoast_wpseo_ prefix. */
 	const YOAST_KEYS = array( 'title' => 'title', 'description' => 'metadesc', 'focus_keyword' => 'focuskw' );
@@ -49,7 +56,7 @@ class WPZOOM_AI_SEO {
 	const SEOPRESS_KEYS = array( 'title' => '_seopress_titles_title', 'description' => '_seopress_titles_desc', 'focus_keyword' => '_seopress_analysis_target_kw' );
 
 	/** The plugins' names as people know them. */
-	const NAMES = array( 'yoast' => 'Yoast SEO', 'rank_math' => 'Rank Math', 'seopress' => 'SEOPress' );
+	const NAMES = array( 'yoast' => 'Yoast SEO', 'rank_math' => 'Rank Math', 'seopress' => 'SEOPress', 'aioseo' => 'All in One SEO' );
 
 	/** The supported SEO plugins that are active, in the order they are used. */
 	private static function active(): array {
@@ -57,10 +64,11 @@ class WPZOOM_AI_SEO {
 			'yoast'     => defined( 'WPSEO_VERSION' ),
 			'rank_math' => defined( 'RANK_MATH_VERSION' ),
 			'seopress'  => defined( 'SEOPRESS_VERSION' ),
+			'aioseo'    => defined( 'AIOSEO_VERSION' ) && function_exists( 'aioseo' ),
 		) ) );
 	}
 
-	/** The SEO plugin whose fields are used: yoast, rank_math, seopress or none. */
+	/** The SEO plugin whose fields are used: yoast, rank_math, seopress, aioseo or none. */
 	public static function plugin(): string {
 		return self::active()[0] ?? 'none';
 	}
@@ -230,8 +238,61 @@ class WPZOOM_AI_SEO {
 		return array( 'score' => (int) floor( 100 * $passed / $total ), 'rating' => $passed === $total ? 'good' : 'needs improvement', 'checks_passed' => $passed, 'checks_total' => $total );
 	}
 
+	/** All in One SEO's service, or null when this version is older than 4.9.8 and has none. */
+	private static function aioseo_service() {
+		$class = self::AIOSEO_SERVICE;
+		return class_exists( $class ) && method_exists( $class, 'getSeoData' ) && method_exists( $class, 'updateSeoData' ) ? new $class() : null;
+	}
+
+	/** All in One SEO's fields for the post as its own service gives them; an error when it cannot. */
+	private static function aioseo_snapshot( WP_Post $post ) {
+		$service = self::aioseo_service();
+		if ( ! $service ) {
+			return self::aioseo_too_old();
+		}
+		try {
+			$data = $service->getSeoData( $post->ID );
+		} catch ( \Throwable $e ) {
+			return new WP_Error( 'wpzoom_aioseo_failed', __( 'All in One SEO could not read the SEO fields of this post.', 'wpzoom-ai-connect' ), array( 'status' => 500 ) );
+		}
+		return is_wp_error( $data ) || is_array( $data ) ? $data : new WP_Error( 'wpzoom_aioseo_failed', __( 'All in One SEO could not read the SEO fields of this post.', 'wpzoom-ai-connect' ), array( 'status' => 500 ) );
+	}
+
+	private static function aioseo_too_old(): WP_Error {
+		return new WP_Error( 'wpzoom_aioseo_too_old', __( 'This version of All in One SEO is too old to change SEO fields from here. Update All in One SEO (Dashboard → Updates), then try again.', 'wpzoom-ai-connect' ), array( 'status' => 400 ) );
+	}
+
+	/**
+	 * Whether All in One SEO's settings hide this post type from search engines, the way its robots tag works it out
+	 * for a post that follows the defaults: the post type's own setting, else the site-wide one.
+	 */
+	private static function aioseo_default_noindex( WP_Post $post ): bool {
+		try {
+			$types = aioseo()->dynamicOptions->noConflict( true )->searchAppearance->postTypes;
+			$robots = null;
+			if ( $types->has( $post->post_type, false ) ) {
+				$type = $types->{$post->post_type};
+				if ( ! $type->show ) {
+					return true;
+				}
+				if ( $type->has( 'advanced', false ) && $type->advanced->has( 'robotsMeta', false ) ) {
+					$robots = $type->advanced->robotsMeta->all();
+				}
+			}
+			if ( ! $robots || ! empty( $robots['default'] ) ) {
+				$robots = aioseo()->options->searchAppearance->advanced->globalRobotsMeta->all();
+			}
+			return empty( $robots['default'] ) && ! empty( $robots['noindex'] );
+		} catch ( \Throwable $e ) {
+			return false;
+		}
+	}
+
 	/** Whether the site default for this post type hides it from search engines. */
 	private static function default_noindex( string $plugin, WP_Post $post ): bool {
+		if ( 'aioseo' === $plugin ) {
+			return self::aioseo_default_noindex( $post );
+		}
 		if ( 'yoast' === $plugin ) {
 			return class_exists( 'WPSEO_Options' ) && method_exists( 'WPSEO_Options', 'get' ) && (bool) WPSEO_Options::get( 'noindex-' . $post->post_type, false );
 		}
@@ -269,6 +330,22 @@ class WPZOOM_AI_SEO {
 			}, self::yoast_related( $post ) );
 			$values['seo_score']         = self::score( self::yoast_value( $post, 'linkdex' ), self::YOAST_BOUNDS );
 			$values['readability_score'] = self::score( self::yoast_value( $post, 'content_score' ), self::YOAST_BOUNDS );
+		} elseif ( 'aioseo' === $plugin ) {
+			$data     = self::aioseo_snapshot( $post );
+			$data     = is_array( $data ) ? $data : array();
+			$robots   = isset( $data['robots'] ) && is_array( $data['robots'] ) ? $data['robots'] : array();
+			$default  = ! isset( $robots['use_default'] ) || (bool) $robots['use_default'];
+			$keywords = array_values( array_filter( array_map( 'strval', array_merge( array( $data['focus_keyphrase'] ?? '' ), (array) ( $data['additional_keyphrases'] ?? array() ) ) ), 'strlen' ) );
+			$values   = array(
+				'title'             => (string) ( $data['title'] ?? '' ),
+				'description'       => (string) ( $data['description'] ?? '' ),
+				'focus_keyword'     => (string) ( $data['focus_keyphrase'] ?? '' ),
+				'noindex'           => $default ? self::default_noindex( $plugin, $post ) : ! empty( $robots['noindex'] ),
+				'synonyms'          => '',
+				'related'           => self::plain_related( '' === (string) ( $data['focus_keyphrase'] ?? '' ) ? array_merge( array( '' ), $keywords ) : $keywords ),
+				'seo_score'         => self::score( $data['seo_score'] ?? 0, self::AIOSEO_BOUNDS ),
+				'readability_score' => null,
+			);
 		} elseif ( 'seopress' === $plugin ) {
 			$choice   = self::seopress_choice( $post );
 			$default  = '' === $choice;
@@ -314,6 +391,18 @@ class WPZOOM_AI_SEO {
 				return self::rendered( $template, static function ( $text ) use ( $post ) {
 					return wpseo_replace_vars( $text, $post );
 				} );
+			}
+			if ( 'aioseo' === $plugin ) {
+				// What All in One SEO prints. The post's own value goes through the same helper its page head uses; without one,
+				// its own getter works out the template. That getter keeps its answer for the rest of the request, so it is not
+				// used for a value just saved.
+				$meta = 'title' === $field ? aioseo()->meta->title : aioseo()->meta->description;
+				if ( '' !== $value && isset( $meta->helpers ) && method_exists( $meta->helpers, 'prepare' ) ) {
+					$text = self::shown( (string) $meta->helpers->prepare( $value, $post->ID ) );
+				} else {
+					$text = self::shown( (string) ( 'title' === $field ? $meta->getPostTitle( $post ) : $meta->getPostDescription( $post ) ) );
+				}
+				return '' === $text ? null : $text;
 			}
 			if ( 'seopress' === $plugin ) {
 				// The whole value SEOPress prints: the post's own, else the post type's template, else SEOPress's default.
@@ -457,6 +546,12 @@ class WPZOOM_AI_SEO {
 			return $post;
 		}
 		$plugin = self::plugin();
+		if ( 'aioseo' === $plugin ) {
+			$check = self::aioseo_snapshot( $post );
+			if ( is_wp_error( $check ) ) {
+				return $check;
+			}
+		}
 		if ( 'none' !== $plugin ) {
 			return self::describe( $plugin, $post );
 		}
@@ -469,7 +564,7 @@ class WPZOOM_AI_SEO {
 			'noindex'        => $hidden,
 			'search_engines' => $hidden ? __( 'WordPress is set to discourage search engines from indexing the whole site (Settings → Reading).', 'wpzoom-ai-connect' ) : __( 'Search engines may show this page.', 'wpzoom-ai-connect' ),
 			'link'           => get_permalink( $post ),
-			'note'           => __( 'No SEO plugin is active, so there are no SEO fields. Search engines use the post title and usually a snippet of its text, shown here as title and description (the excerpt). Install Yoast SEO, Rank Math or SEOPress to set them.', 'wpzoom-ai-connect' ),
+			'note'           => __( 'No SEO plugin is active, so there are no SEO fields. Search engines use the post title and usually a snippet of its text, shown here as title and description (the excerpt). Install Yoast SEO, Rank Math, SEOPress or All in One SEO to set them.', 'wpzoom-ai-connect' ),
 		);
 	}
 
@@ -481,7 +576,7 @@ class WPZOOM_AI_SEO {
 		}
 		$plugin = self::plugin();
 		if ( 'none' === $plugin ) {
-			return new WP_Error( 'wpzoom_no_seo_plugin', __( 'No SEO plugin is active, so there are no SEO fields to set. Install and activate Yoast SEO, Rank Math or SEOPress (Plugins → Add New), then try again. Until then search engines use the post title and text.', 'wpzoom-ai-connect' ), array( 'status' => 400 ) );
+			return new WP_Error( 'wpzoom_no_seo_plugin', __( 'No SEO plugin is active, so there are no SEO fields to set. Install and activate Yoast SEO, Rank Math, SEOPress or All in One SEO (Plugins → Add New), then try again. Until then search engines use the post title and text.', 'wpzoom-ai-connect' ), array( 'status' => 400 ) );
 		}
 		$given = array_intersect_key( $in, array_flip( self::FIELDS ) );
 		if ( ! $given ) {
@@ -492,17 +587,32 @@ class WPZOOM_AI_SEO {
 		if ( is_wp_error( $related ) ) {
 			return $related;
 		}
-		$with_synonyms = null !== $synonyms || ( $related && array_filter( array_column( $related, 'synonyms' ), 'strlen' ) );
+		$with_synonyms = null !== $synonyms || ( $related && array_filter( array_column( $related, 'synonyms' ), static function ( $value ) {
+			return null !== $value && '' !== $value;
+		} ) );
 		if ( 'yoast' === $plugin && ! self::yoast_premium() && ( null !== $synonyms || null !== $related ) ) {
 			return new WP_Error( 'wpzoom_needs_yoast_premium', __( 'Synonyms and related keyphrases are Yoast SEO Premium fields, and Yoast SEO Premium is not active on this site. The other fields (title, description, focus_keyword, noindex) work with the free Yoast SEO.', 'wpzoom-ai-connect' ), array( 'status' => 400 ) );
 		}
+		if ( 'aioseo' === $plugin ) {
+			$check = self::aioseo_snapshot( $post );
+			if ( is_wp_error( $check ) ) {
+				return $check;
+			}
+		}
 		if ( 'yoast' !== $plugin && $with_synonyms ) {
-			/* translators: %s: the SEO plugin, Rank Math or SEOPress */
+			/* translators: %s: the SEO plugin, Rank Math, SEOPress or All in One SEO */
 			return new WP_Error( 'wpzoom_no_synonyms', sprintf( __( '%s has no keyphrase synonyms; leave synonyms out. Related keyphrases are its extra keywords and can be set.', 'wpzoom-ai-connect' ), self::NAMES[ $plugin ] ), array( 'status' => 400 ) );
 		}
 
 		$before = self::read( $plugin, $post );
-		foreach ( $given as $field => $value ) {
+		if ( 'aioseo' === $plugin ) {
+			$saved = self::aioseo_write( $post, $given, $related );
+			if ( is_wp_error( $saved ) ) {
+				return $saved;
+			}
+			$given = array_intersect_key( $given, array_flip( array( 'title', 'description', 'focus_keyword', 'noindex', 'related_keyphrases' ) ) );
+		}
+		foreach ( 'aioseo' === $plugin ? array() : $given as $field => $value ) {
 			if ( 'noindex' === $field ) {
 				self::write_noindex( $plugin, $post, null === $value ? null : (bool) $value );
 			} elseif ( in_array( $field, array( 'title', 'description', 'focus_keyword' ), true ) ) {
@@ -511,7 +621,7 @@ class WPZOOM_AI_SEO {
 		}
 		if ( 'yoast' === $plugin && ( null !== $synonyms || null !== $related ) ) {
 			self::yoast_write_keyphrases( $post, $synonyms, $related );
-		} elseif ( 'yoast' !== $plugin && null !== $related ) {
+		} elseif ( 'yoast' !== $plugin && 'aioseo' !== $plugin && null !== $related ) {
 			$keywords = self::keywords( $plugin, $post );
 			// Clearing the focus keyword moved the next one up: with a new list in the same call, it is not kept.
 			$focus    = array_key_exists( 'focus_keyword', $given ) && '' === self::text( $given['focus_keyword'] ) ? '' : ( $keywords[0] ?? '' );
@@ -564,7 +674,7 @@ class WPZOOM_AI_SEO {
 			if ( '' === $keyphrase || isset( $seen[ $key ] ) ) {
 				continue;
 			}
-			if ( 'yoast' !== $plugin && false !== strpos( $keyphrase, ',' ) ) {
+			if ( in_array( $plugin, array( 'rank_math', 'seopress' ), true ) && false !== strpos( $keyphrase, ',' ) ) {
 				/* translators: 1: the SEO plugin, Rank Math or SEOPress, 2: a keyphrase */
 				return new WP_Error( 'wpzoom_invalid_related', sprintf( __( '%1$s keeps its keywords as a comma-separated list, so a keyphrase cannot contain a comma: "%2$s".', 'wpzoom-ai-connect' ), self::NAMES[ $plugin ], $keyphrase ), array( 'status' => 400 ) );
 			}
@@ -605,6 +715,39 @@ class WPZOOM_AI_SEO {
 		};
 		self::yoast_write( $post, 'focuskeywords', $keywords ? $json( $keywords ) : '' );
 		self::yoast_write( $post, 'keywordsynonyms', array_filter( $list, 'strlen' ) ? $json( $list ) : '' );
+	}
+
+	/**
+	 * The fields passed, saved through All in One SEO's own service in one go. An empty string clears a field (null to
+	 * All in One SEO), which puts its template back. noindex null goes back to the defaults; true or false sets the
+	 * post's own robots settings, whose other flags (nofollow and the like) are then the post's own and stay as they were.
+	 */
+	private static function aioseo_write( WP_Post $post, array $given, ?array $related ) {
+		$fields = array();
+		foreach ( array( 'title' => 'title', 'description' => 'description', 'focus_keyword' => 'focus_keyphrase' ) as $ours => $theirs ) {
+			if ( array_key_exists( $ours, $given ) ) {
+				$value            = self::text( $given[ $ours ] );
+				$fields[ $theirs ] = '' === $value ? null : $value;
+			}
+		}
+		if ( null !== $related ) {
+			$focus                           = array_key_exists( 'focus_keyword', $given ) ? self::text( $given['focus_keyword'] ) : (string) ( self::read( 'aioseo', $post )['focus_keyword'] );
+			$fields['additional_keyphrases'] = array_values( array_filter( array_column( $related, 'keyphrase' ), static function ( $k ) use ( $focus ) {
+				return strtolower( $k ) !== strtolower( $focus );
+			} ) );
+		}
+		if ( array_key_exists( 'noindex', $given ) ) {
+			$fields['robots'] = null === $given['noindex'] ? array( 'use_default' => true ) : array( 'use_default' => false, 'noindex' => (bool) $given['noindex'] );
+		}
+		try {
+			$result = self::aioseo_service()->updateSeoData( $post->ID, $fields );
+		} catch ( \Throwable $e ) {
+			$result = new WP_Error( 'wpzoom_aioseo_failed', __( 'All in One SEO could not save the SEO fields of this post.', 'wpzoom-ai-connect' ), array( 'status' => 500 ) );
+		}
+		if ( function_exists( 'aioseo' ) && isset( aioseo()->meta->metaData ) && method_exists( aioseo()->meta->metaData, 'bustPostCache' ) ) {
+			aioseo()->meta->metaData->bustPostCache( $post->ID );
+		}
+		return is_wp_error( $result ) ? $result : true;
 	}
 
 	private static function write_text( string $plugin, WP_Post $post, string $field, string $value ): void {

@@ -4,7 +4,7 @@ Tags: ai, mcp, claude, chatgpt, connector
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.24.0
+Stable tag: 0.25.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -50,7 +50,7 @@ Everything in the list below is code in this plugin, running on your site. Plain
 * Clear the page cache after every change made through the WPZOOM connector (WP Rocket, LiteSpeed Cache, W3 Total Cache, WP Super Cache, SiteGround, Breeze, Kinsta, WP Engine and others), so visitors see it right away.
 * Browse the starter sites of Inspiro Starter Sites (you import the one you pick in WordPress admin), then adapt the imported pages to your business; build new draft pages with AI-written copy.
 * Create portfolio items, forms and recipe cards with the WPZOOM plugins you use, and find, read and edit existing recipe cards (details, ingredients, steps, find-and-replace).
-* Read and set the Yoast SEO, Rank Math or SEOPress title, description, focus keyword and noindex flag of a post or page, plus Yoast SEO Premium's synonyms and related keyphrases, and read the SEO and readability scores.
+* Read and set the Yoast SEO, Rank Math, SEOPress or All in One SEO title, description, focus keyword and noindex flag of a post or page, plus Yoast SEO Premium's synonyms and related keyphrases, and read the SEO and readability scores.
 * Check a page for common accessibility problems (missing alt text, empty links, skipped headings, unlabelled fields, missing page language, untitled embeds, low contrast in the theme's colors) and fix them with the tools above.
 * Change the site title and tagline. The other Settings stay read-only for the connection.
 * Check the license and run theme-aware diagnostics, including outdated themes and plugins and an old PHP version.
@@ -149,7 +149,7 @@ This plugin works with two WPZOOM services. Nothing is sent to either until you 
 == Screenshots ==
 
 1. Ask in Claude, ChatGPT or any MCP app, and AI Connect makes the change on your WordPress site. New pages start as drafts.
-2. Works with the plugins you use: Elementor, Yoast SEO, Rank Math, WooCommerce, WP Rocket and other page caches, WPCode, and any plugin that adds WordPress abilities.
+2. Works with the plugins you use: Elementor, Yoast SEO, Rank Math, All in One SEO, WooCommerce, WP Rocket and other page caches, WPCode, and any plugin that adds WordPress abilities.
 3. Free to start: 200 tool calls a day on the free plan, 2,000 with AI Connect Plus. No credits and no fee per change; you use your own Claude, ChatGPT or other AI plan.
 4. Built to be safe: drafts first, undo for 30 days, and a connection that can't delete anything for good, manage users or add scripts.
 5. Get started: pick your AI app, connect the site, then copy a first thing to ask.
@@ -158,6 +158,9 @@ This plugin works with two WPZOOM services. Nothing is sent to either until you 
 8. Settings: choose which content your AI may read or edit.
 
 == Changelog ==
+
+= 0.25.0 =
+* New: All in One SEO support for SEO titles, descriptions, keyphrases and noindex
 
 = 0.24.0 =
 * New: SEOPress support for SEO titles, descriptions, keywords and noindex
