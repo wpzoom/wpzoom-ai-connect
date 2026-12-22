@@ -215,9 +215,16 @@
 .wzai-tabs__count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--wzai-amber-tint); color: var(--wzai-amber); font-size: 11px; font-weight: 600; line-height: 18px; text-align: center; box-sizing: border-box; }
 
 .wzai .wzai-tabs__feedback { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 -1px auto; padding: 10px 6px 10px 14px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--wzai-text-2); font: inherit; font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer; }
-.wzai .wzai-tabs__feedback:hover { color: var(--wzai-text); }
+.wzai .wzai-tabs__feedback + .wzai-tabs__feedback { margin-left: 0; }
+.wzai .wzai-tabs__feedback:hover { color: var(--wzai-text); text-decoration: none; }
+.wzai .wzai-tabs__feedback:focus { box-shadow: none; }
 .wzai .wzai-tabs__feedback:focus-visible { outline: 2px solid var(--wzai-blue); outline-offset: -2px; border-radius: 4px; }
-.wzai .wzai-tabs__feedback svg { width: 16px; height: 16px; }
+.wzai .wzai-tabs__feedback svg { width: 16px; height: 16px; flex: none; }
+/* No room for both next to the tabs: the thank-you message after sending feedback links to the roadmap too. */
+@media (max-width: 1040px) {
+	.wzai a.wzai-tabs__feedback { display: none; }
+	.wzai .wzai-tabs__feedback + .wzai-tabs__feedback { margin-left: auto; }
+}
 
 /* ---------- "Share feedback" modal ---------- */
 .wzai-modal { position: fixed; inset: 0; z-index: 100000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.45); }

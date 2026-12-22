@@ -15,6 +15,7 @@ class WPZOOM_AI_Admin {
 
 	const CONNECTOR_ORIGIN = 'https://mcp.wpzoom.com';
 	const CONNECTOR_URL    = 'https://mcp.wpzoom.com/mcp';
+	const ROADMAP_URL      = 'https://www.wpzoom.com/roadmap/?product=wpzoom-ai-connect';
 	/** WPZOOM in Claude's connector directory and in ChatGPT's plugin directory: the way to add it, with no address to paste. */
 	const CLAUDE_DIRECTORY_URL = 'https://claude.ai/directory/wpzoom';
 	const CHATGPT_PLUGIN_URL = 'https://chatgpt.com/plugins/plugin_asdk_app_6aedb19b4eb081919d3c14e622ad8e01';
@@ -781,6 +782,7 @@ class WPZOOM_AI_Admin {
 			'report'   => '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 16v-3M12 16V9M15 16v-5"/>',
 			'history'  => '<path d="M4 12a8 8 0 108-8 8 8 0 00-6.5 3.3M4 4v4h4"/><path d="M12 8v4l3 2"/>',
 			'message'  => '<path d="M4 5h16v11H9l-5 4z"/>',
+			'map'      => '<path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3zM9 4v13M15 7v13"/>',
 			'tasks'    => '<path d="M13 6h8M13 12h8M13 18h8M3 17l2 2 4-4M3 7l2 2 4-4"/>',
 			'pulse'    => '<path d="M3 12h4l3 8 4-16 3 8h4"/>',
 			'page'     => '<path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5"/>',
@@ -1067,6 +1069,7 @@ class WPZOOM_AI_Admin {
 						<?php foreach ( $tabs as $id => $label ) : ?>
 							<a class="wzai-tabs__tab<?php echo $id === $tab ? ' is-active' : ''; ?>" href="<?php echo esc_url( self::tab_url( $id ) ); ?>"<?php echo $id === $tab ? ' aria-current="page"' : ''; ?>><?php echo esc_html( $label ); ?><?php if ( 'checkup' === $id && $warnings ) : ?> <span class="wzai-tabs__count"><?php echo (int) count( $warnings ); ?></span><?php endif; ?></a>
 						<?php endforeach; ?>
+						<a class="wzai-tabs__feedback" href="<?php echo esc_url( self::ROADMAP_URL ); ?>" target="_blank" rel="noopener"><?php echo wp_kses( self::icon( 'map' ), self::allowed_html() ); ?><?php esc_html_e( 'Roadmap', 'wpzoom-ai-connect' ); ?></a>
 						<button type="button" class="wzai-tabs__feedback" data-wzai-feedback-open><?php echo wp_kses( self::icon( 'message' ), self::allowed_html() ); ?><?php esc_html_e( 'Share feedback', 'wpzoom-ai-connect' ); ?></button>
 					</nav>
 
@@ -1573,6 +1576,7 @@ class WPZOOM_AI_Admin {
 				<div class="wzai-modal__done" hidden>
 					<h2><?php esc_html_e( 'Thank you!', 'wpzoom-ai-connect' ); ?></h2>
 					<p><?php esc_html_e( 'Your message reached us. Ideas like yours decide what we build next.', 'wpzoom-ai-connect' ); ?></p>
+					<p><a href="<?php echo esc_url( self::ROADMAP_URL ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'See what\'s planned and vote for ideas', 'wpzoom-ai-connect' ); ?></a></p>
 				</div>
 				<div class="wzai-modal__foot">
 					<button type="button" class="wzai-btn wzai-btn--ghost" data-wzai-feedback-close><?php esc_html_e( 'Cancel', 'wpzoom-ai-connect' ); ?></button>
