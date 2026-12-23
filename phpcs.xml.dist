@@ -1,0 +1,46 @@
+<?xml version="1.0"?>
+<ruleset name="WPZOOM AI Connect" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/squizlabs/PHP_CodeSniffer/master/phpcs.xsd">
+	<description>Coding standards for WPZOOM AI Connect: the WordPress standard, PHP 7.4+ compatibility and this plugin's prefixes and text domain.</description>
+
+	<!-- What to scan. The dev notes and assets have no PHP. -->
+	<file>.</file>
+	<exclude-pattern>*/.git/*</exclude-pattern>
+	<exclude-pattern>*/node_modules/*</exclude-pattern>
+	<exclude-pattern>*/vendor/*</exclude-pattern>
+
+	<!-- How to report: PHP files only, with the sniff codes, a progress dot per file, in colour. -->
+	<arg name="extensions" value="php"/>
+	<arg name="colors"/>
+	<arg value="ps"/>
+	<arg name="parallel" value="8"/>
+
+	<!-- The plugin header says Requires PHP 7.4 and Requires at least 6.9. -->
+	<config name="testVersion" value="7.4-"/>
+	<config name="minimum_wp_version" value="6.9"/>
+
+	<!-- WordPress = WordPress-Core + WordPress-Docs + WordPress-Extra. -->
+	<rule ref="WordPress"/>
+	<rule ref="PHPCompatibilityWP"/>
+
+	<rule ref="WordPress.WP.I18n">
+		<properties>
+			<property name="text_domain" type="array">
+				<element value="wpzoom-ai-connect"/>
+			</property>
+		</properties>
+	</rule>
+
+	<!-- The admin screen is one long HTML template; reflowing its inline PHP would change the markup it prints. -->
+	<rule ref="Squiz.PHP.EmbeddedPhp">
+		<exclude-pattern>*/includes/class-wpzoom-ai-admin.php</exclude-pattern>
+	</rule>
+	<rule ref="Generic.WhiteSpace.ScopeIndent">
+		<exclude-pattern>*/includes/class-wpzoom-ai-admin.php</exclude-pattern>
+	</rule>
+	<rule ref="Universal.WhiteSpace.PrecisionAlignment">
+		<exclude-pattern>*/includes/class-wpzoom-ai-admin.php</exclude-pattern>
+	</rule>
+	<rule ref="PEAR.Functions.FunctionCallSignature.Indent">
+		<exclude-pattern>*/includes/class-wpzoom-ai-admin.php</exclude-pattern>
+	</rule>
+</ruleset>
