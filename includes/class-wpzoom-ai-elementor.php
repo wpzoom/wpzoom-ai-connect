@@ -9,6 +9,8 @@
  * Elementor Pro and add-on widgets work too. Saving goes through Elementor's document save, which keeps a
  * revision, filters HTML for users without unfiltered_html and regenerates the page's CSS.
  *
+ * Moving, copying and removing elements is WPZOOM_AI_Elementor_Layout.
+ *
  * Elementor 4's atomic elements are listed but not edited here: Elementor's own abilities handle those.
  *
  * @package WPZOOM_AI_Connect
@@ -38,7 +40,7 @@ class WPZOOM_AI_Elementor {
 	}
 
 	/** The Elementor document of a post the current user may edit, or an error. */
-	private static function document( int $post_id ) {
+	public static function document( int $post_id ) {
 		if ( ! self::available() ) {
 			return self::unavailable();
 		}
@@ -56,12 +58,39 @@ class WPZOOM_AI_Elementor {
 		return $document;
 	}
 
-	private static function is_atomic( array $element ): bool {
+	/** An error when the page was changed after the "modified" the AI read, else null. */
+	public static function edited_since( WP_Post $post, array $in ): ?WP_Error {
+		if ( ! empty( $in['if_unmodified_since'] ) && (string) $in['if_unmodified_since'] !== $post->post_modified ) {
+			return new WP_Error( 'wpzoom_edited_since', sprintf( /* translators: %s: the page's modified date */ __( 'The page was changed since you read it (now modified %s). Read it again with wpzoom/get-elementor-page and redo the change.', 'wpzoom-ai-connect' ), $post->post_modified ), array( 'status' => 409 ) );
+		}
+		return null;
+	}
+
+	/**
+	 * Saves elements that come from the page itself exactly as they are.
+	 *
+	 * The connection has no unfiltered_html, so Elementor would filter the whole page on a save: a map or an embed the
+	 * owner put in an HTML widget would be stripped by a change made elsewhere on the page. Only for elements already
+	 * stored on the site: whatever a request brings in has to be filtered before it gets here.
+	 */
+	public static function save( $document, array $elements ): bool {
+		$allow = static function ( $caps, $cap ) {
+			return 'unfiltered_html' === $cap ? array( 'exist' ) : $caps;
+		};
+		add_filter( 'map_meta_cap', $allow, PHP_INT_MAX, 2 );
+		try {
+			return false !== $document->save( array( 'elements' => $elements ) );
+		} finally {
+			remove_filter( 'map_meta_cap', $allow, PHP_INT_MAX );
+		}
+	}
+
+	public static function is_atomic( array $element ): bool {
 		return 0 === strpos( (string) ( $element['elType'] ?? '' ), 'e-' ) || 0 === strpos( (string) ( $element['widgetType'] ?? '' ), 'e-' );
 	}
 
 	/** An Elementor element object for raw element data, or null for unknown widgets (an add-on that was removed). */
-	private static function instance( array $element ) {
+	public static function instance( array $element ) {
 		try {
 			return \Elementor\Plugin::$instance->elements_manager->create_element_instance( $element );
 		} catch ( \Throwable $e ) {
@@ -561,8 +590,12 @@ class WPZOOM_AI_Elementor {
 			'elementor_version' => defined( 'ELEMENTOR_VERSION' ) ? ELEMENTOR_VERSION : '',
 			'sections'          => count( $elements ),
 			'elements'          => $items,
-			'how_to_edit'       => __( 'Change fields with wpzoom/update-elementor-page: element id, then field name => new value, and pass "modified" as if_unmodified_since. Text fields take plain text (Text Editor "editor" fields take HTML); links take a URL; images take a media id or an image URL; lists (repeaters) take the full new list, keeping each item\'s _id. Only these content fields can be changed here; colors, fonts and spacing are set in Elementor.', 'wpzoom-ai-connect' ),
+			'how_to_edit'       => __( 'Change fields with wpzoom/update-elementor-page: element id, then field name => new value, and pass "modified" as if_unmodified_since. Text fields take plain text (Text Editor "editor" fields take HTML); links take a URL; images take a media id or an image URL; lists (repeaters) take the full new list, keeping each item\'s _id. Only these content fields can be changed here; to move, copy or remove elements, read the page again with layout: true and use wpzoom/arrange-elementor-page. Colors, fonts and spacing are set in Elementor.', 'wpzoom-ai-connect' ),
 		);
+		if ( ! empty( $in['layout'] ) ) {
+			$out['layout']        = WPZOOM_AI_Elementor_Layout::outline( $elements );
+			$out['how_to_layout'] = __( 'Move, copy or remove elements with wpzoom/arrange-elementor-page: sections and containers stand on the page, columns in sections, widgets in columns or containers.', 'wpzoom-ai-connect' );
+		}
 		if ( $atomic ) {
 			$out['atomic_note'] = sprintf( /* translators: %d: number of elements */ _n( '%d element uses Elementor 4\'s atomic elements, which this tool lists but does not change. Use Elementor\'s own abilities (elementor/manage-elements) for those, or the Elementor editor.', '%d elements use Elementor 4\'s atomic elements, which this tool lists but does not change. Use Elementor\'s own abilities (elementor/manage-elements) for those, or the Elementor editor.', $atomic, 'wpzoom-ai-connect' ), $atomic );
 		}
@@ -766,8 +799,9 @@ class WPZOOM_AI_Elementor {
 			return $document;
 		}
 		$post = $document->get_post();
-		if ( ! empty( $in['if_unmodified_since'] ) && (string) $in['if_unmodified_since'] !== $post->post_modified ) {
-			return new WP_Error( 'wpzoom_edited_since', sprintf( /* translators: %s: the page's modified date */ __( 'The page was changed since you read it (now modified %s). Read it again with wpzoom/get-elementor-page and redo the change.', 'wpzoom-ai-connect' ), $post->post_modified ), array( 'status' => 409 ) );
+		$edited = self::edited_since( $post, $in );
+		if ( $edited ) {
+			return $edited;
 		}
 		$changes = (array) ( $in['changes'] ?? array() );
 		if ( ! $changes ) {

@@ -54,7 +54,7 @@ The plugin ships no transport, no OAuth and no tokens of its own. The connection
 ### Pages and sections
 - **Design sections** from your theme (hero, services, pricing, FAQ, team, testimonials, contact…), added to a page or used to start a draft
 - **100+ free sections** from the WPZOOM catalog on any theme, more with an Inspiro Premium license. They take your site's colors and buttons and your own photos
-- **Elementor pages**: read a page's widgets and change their texts, links, images and lists, saved through Elementor with a revision
+- **Elementor pages**: read a page's widgets and change their texts, links, images and lists, or move, copy and remove its sections, columns and widgets, saved through Elementor with a revision
 - **Starter sites** of Inspiro Starter Sites: browse them, then adapt the imported pages to your business, or build new draft pages with AI-written copy
 
 ### Content

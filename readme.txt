@@ -4,7 +4,7 @@ Tags: ai, mcp, claude, chatgpt, connector
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.25.1
+Stable tag: 0.26.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -46,7 +46,7 @@ Everything in the list below is code in this plugin, running on your site. Plain
 * Read and add Additional CSS for small visual changes no setting covers (a hover color, spacing, hiding an element). Each change is a labelled block it can replace or remove, CSS you wrote is never touched, WordPress keeps a revision, and you can switch this off on the AI Connect screen.
 * List the theme's design sections (hero, services, pricing, FAQ, team, testimonials, contact…) and add them to a page, or create a draft page from one.
 * Add ready-made design sections to any page on any theme: 100+ free sections from the WPZOOM catalog (hero, about, services, pricing, team, FAQ, testimonials, stats, contact, call to action…), more with an Inspiro Premium license. They take your site's colors and buttons and your own photos, and a new page starts as a draft.
-* Edit pages built with Elementor: read a page's widgets (Elementor, Elementor Pro and WPZOOM Elementor Addons) and change their texts, links, images and lists, such as team members or pricing features, saved through Elementor with a revision.
+* Edit pages built with Elementor: read a page's widgets (Elementor, Elementor Pro and WPZOOM Elementor Addons) and change their texts, links, images and lists, such as team members or pricing features, saved through Elementor with a revision. Move, copy and remove the sections, columns and widgets that are already there.
 * Clear the page cache after every change made through the WPZOOM connector (WP Rocket, LiteSpeed Cache, W3 Total Cache, WP Super Cache, SiteGround, Breeze, Kinsta, WP Engine and others), so visitors see it right away.
 * Browse the starter sites of Inspiro Starter Sites (you import the one you pick in WordPress admin), then adapt the imported pages to your business; build new draft pages with AI-written copy.
 * Create portfolio items, forms and recipe cards with the WPZOOM plugins you use, and find, read and edit existing recipe cards (details, ingredients, steps, find-and-replace).
@@ -159,7 +159,8 @@ This plugin works with two WPZOOM services. Nothing is sent to either until you 
 
 == Changelog ==
 
-= 0.25.1 =
+= 0.26.0 =
+* New: your AI can move, copy and remove sections, columns and widgets on Elementor pages
 * New: Roadmap link to see planned features and vote for ideas (AI Connect screen)
 
 = 0.25.0 =

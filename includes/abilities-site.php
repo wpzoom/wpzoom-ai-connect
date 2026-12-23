@@ -473,12 +473,13 @@ function wpzoom_ai_connect_register_site_abilities() {
 
 		wp_register_ability( 'wpzoom/get-elementor-page', array(
 			'label'               => __( 'Read an Elementor page', 'wpzoom-ai-connect' ),
-			'description'         => __( 'The layout of a page built with Elementor, top to bottom: each widget (Heading, Text Editor, Button, Image, Video, WPZOOM Addons such as Team Members, Pricing Table, Slider, and Elementor Pro widgets) with its element id and its content fields: text, links, images, galleries, numbers and lists such as social profiles or pricing features, plus section background images. Read this before wpzoom/update-elementor-page, and pass its "modified" as if_unmodified_since.', 'wpzoom-ai-connect' ),
+			'description'         => __( 'The layout of a page built with Elementor, top to bottom: each widget (Heading, Text Editor, Button, Image, Video, WPZOOM Addons such as Team Members, Pricing Table, Slider, and Elementor Pro widgets) with its element id and its content fields: text, links, images, galleries, numbers and lists such as social profiles or pricing features, plus section background images. Read this before wpzoom/update-elementor-page, and pass its "modified" as if_unmodified_since. With layout: true it also returns every section and column, for wpzoom/arrange-elementor-page.', 'wpzoom-ai-connect' ),
 			'category'            => 'wpzoom',
 			'input_schema'        => $input(
 				array(
 					'post_id'       => $int( __( 'The page, post or Elementor template, from wpzoom/list-elementor-pages or list_content', 'wpzoom-ai-connect' ) ),
 					'include_empty' => array( 'type' => 'boolean', 'description' => __( 'Also list content fields that are empty (e.g. a button without a link)', 'wpzoom-ai-connect' ) ),
+					'layout'        => array( 'type' => 'boolean', 'description' => __( 'Also return "layout": every section, column, container and widget as a tree with its id, for wpzoom/arrange-elementor-page', 'wpzoom-ai-connect' ) ),
 				),
 				array( 'post_id' )
 			),
@@ -494,7 +495,7 @@ function wpzoom_ai_connect_register_site_abilities() {
 
 		wp_register_ability( 'wpzoom/update-elementor-page', array(
 			'label'               => __( 'Edit an Elementor page', 'wpzoom-ai-connect' ),
-			'description'         => __( 'Changes the content of widgets on a page built with Elementor, the way the Elementor editor would: texts, headings, button labels and links, images, galleries, numbers, and lists such as team-member profiles or pricing features. Pass the element ids and field names from wpzoom/get-elementor-page. Text fields take plain text (Text Editor "editor" takes HTML); links take a URL; images take a media id (upload_media first) or an image URL; a list takes the full new list, keeping each existing item\'s "_id" and leaving it out for a new item. Colors, fonts and spacing are not changed here. Saved through Elementor, which keeps a revision; live immediately if the page is published, so confirm with the user first.', 'wpzoom-ai-connect' ),
+			'description'         => __( 'Changes the content of widgets on a page built with Elementor, the way the Elementor editor would: texts, headings, button labels and links, images, galleries, numbers, and lists such as team-member profiles or pricing features. Pass the element ids and field names from wpzoom/get-elementor-page. Text fields take plain text (Text Editor "editor" takes HTML); links take a URL; images take a media id (upload_media first) or an image URL; a list takes the full new list, keeping each existing item\'s "_id" and leaving it out for a new item. Colors, fonts and spacing are not changed here; to move, copy or remove whole elements use wpzoom/arrange-elementor-page. Saved through Elementor, which keeps a revision; live immediately if the page is published, so confirm with the user first.', 'wpzoom-ai-connect' ),
 			'category'            => 'wpzoom',
 			'input_schema'        => $input(
 				array(
@@ -525,6 +526,46 @@ function wpzoom_ai_connect_register_site_abilities() {
 				return is_array( $in ) && ! empty( $in['post_id'] ) ? current_user_can( 'edit_post', (int) $in['post_id'] ) : current_user_can( 'edit_pages' );
 			},
 			'meta'                => $meta( false, true, true ),
+		) );
+
+		wp_register_ability( 'wpzoom/arrange-elementor-page', array(
+			'label'               => __( 'Rearrange an Elementor page', 'wpzoom-ai-connect' ),
+			'description'         => __( 'Moves, copies and removes sections, columns, containers and widgets that are already on a page built with Elementor, such as putting cards in another order, moving a section up, or copying a pricing column. Read the page first with wpzoom/get-elementor-page and layout: true for the element ids. A copy keeps the original\'s design and comes back with its new ids; change its texts and images with wpzoom/update-elementor-page. Steps run in order and are saved together, or not at all. It adds no new kinds of widgets and changes no colors, fonts or spacing. Live immediately if the page is published, so confirm with the user first, and name what will be removed.', 'wpzoom-ai-connect' ),
+			'category'            => 'wpzoom',
+			'input_schema'        => $input(
+				array(
+					'post_id'             => $int( __( 'The page, post or Elementor template', 'wpzoom-ai-connect' ) ),
+					'actions'             => array(
+						'type'        => 'array',
+						'minItems'    => 1,
+						'maxItems'    => WPZOOM_AI_Elementor_Layout::MAX_ACTIONS,
+						'description' => __( 'What to do, in order', 'wpzoom-ai-connect' ),
+						'items'       => array(
+							'type'                 => 'object',
+							'properties'           => array(
+								'action'     => array( 'type' => 'string', 'enum' => WPZOOM_AI_Elementor_Layout::ACTIONS ),
+								'element_id' => array( 'type' => 'string', 'description' => __( 'The element to move, copy or remove, with everything in it', 'wpzoom-ai-connect' ) ),
+								'target_id'  => array( 'type' => 'string', 'description' => __( 'For move, and for duplicate when the copy should not go right after the original: the element the place is relative to', 'wpzoom-ai-connect' ) ),
+								'position'   => array( 'type' => 'string', 'enum' => WPZOOM_AI_Elementor_Layout::POSITIONS, 'description' => __( 'Where, relative to target_id: next to it, or inside it as the first or last element', 'wpzoom-ai-connect' ) ),
+							),
+							'required'             => array( 'action', 'element_id' ),
+							'additionalProperties' => false,
+						),
+					),
+					'undo'                => $str( __( 'Instead of actions: the "undo" key an earlier call returned, to put back the layout from before it', 'wpzoom-ai-connect' ) ),
+					'if_unmodified_since' => $str( __( 'The "modified" value from wpzoom/get-elementor-page; the change is refused if the page was edited since', 'wpzoom-ai-connect' ) ),
+				),
+				array( 'post_id' )
+			),
+			'output_schema'       => $object,
+			'execute_callback'    => static function ( $in ) {
+				return WPZOOM_AI_Elementor_Layout::arrange( (array) $in );
+			},
+			'permission_callback' => static function ( $in = null ) {
+				return is_array( $in ) && ! empty( $in['post_id'] ) ? current_user_can( 'edit_post', (int) $in['post_id'] ) : current_user_can( 'edit_pages' );
+			},
+			// Not idempotent: a second duplicate makes a second copy.
+			'meta'                => $meta( false, false, true ),
 		) );
 	}
 }

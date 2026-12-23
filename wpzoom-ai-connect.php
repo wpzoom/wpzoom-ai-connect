@@ -3,7 +3,7 @@
  * Plugin Name: WPZOOM AI Connect – MCP Connector for Claude & ChatGPT
  * Plugin URI: https://www.wpzoom.com/plugins/ai-connect/
  * Description: Lets AI assistants (Claude, ChatGPT, Cursor and any MCP client) understand and change your WPZOOM theme: theme settings, color palettes, design patterns and pages, through the WordPress Abilities API.
- * Version: 0.25.1
+ * Version: 0.26.0
  * Requires at least: 6.9
  * Requires PHP: 7.4
  * Author: WPZOOM
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'WPZOOM_AI_CONNECT_VERSION', '0.25.1' );
+define( 'WPZOOM_AI_CONNECT_VERSION', '0.26.0' );
 define( 'WPZOOM_AI_CONNECT_FILE', __FILE__ );
 define( 'WPZOOM_AI_CONNECT_DIR', plugin_dir_path( __FILE__ ) );
 
@@ -42,6 +42,7 @@ require_once WPZOOM_AI_CONNECT_DIR . 'includes/class-wpzoom-ai-accessibility.php
 require_once WPZOOM_AI_CONNECT_DIR . 'includes/class-wpzoom-ai-updates.php';
 require_once WPZOOM_AI_CONNECT_DIR . 'includes/class-wpzoom-ai-installs.php';
 require_once WPZOOM_AI_CONNECT_DIR . 'includes/class-wpzoom-ai-elementor.php';
+require_once WPZOOM_AI_CONNECT_DIR . 'includes/class-wpzoom-ai-elementor-layout.php';
 require_once WPZOOM_AI_CONNECT_DIR . 'includes/class-wpzoom-ai-post-types.php';
 require_once WPZOOM_AI_CONNECT_DIR . 'includes/class-wpzoom-ai-addon.php';
 require_once WPZOOM_AI_CONNECT_DIR . 'includes/class-wpzoom-ai-limits.php';
