@@ -58,6 +58,7 @@ require_once WPZOOM_AI_CONNECT_DIR . 'includes/abilities-more.php';
 require_once WPZOOM_AI_CONNECT_DIR . 'includes/abilities-site.php';
 
 WPZOOM_AI_Scope::init();
+WPZOOM_AI_Plugin_Switch::init();
 WPZOOM_AI_Markup::init();
 WPZOOM_AI_Trash::init();
 WPZOOM_AI_Jobs::init();

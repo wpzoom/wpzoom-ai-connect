@@ -26,7 +26,7 @@ class WPZOOM_AI_Plugin_Switch {
 
 	const ABILITY = 'wpzoom/switch-plugin';
 
-	/** Folders of plugins that guard the site or keep its records: turning one off is for the owner, on the Plugins screen. */
+	/** Folders of plugins that guard the site or keep its records, paid editions (-pro, -premium) included: turning one off is for the owner, on the Plugins screen. */
 	const KEPT_ON = array(
 		'wpzoom-ai-connect',
 		'wpzoom-ai-features',
@@ -34,8 +34,8 @@ class WPZOOM_AI_Plugin_Switch {
 		'wordfence',
 		'wordfence-login-security',
 		'better-wp-security',
-		'ithemes-security-pro',
-		'solid-security-pro',
+		'ithemes-security',
+		'solid-security',
 		'all-in-one-wp-security-and-firewall',
 		'sucuri-scanner',
 		'ninjafirewall',
@@ -64,7 +64,36 @@ class WPZOOM_AI_Plugin_Switch {
 		'simple-history',
 		'aryo-activity-log',
 		'stream',
+		'really-simple-ssl',
+		'patchstack',
+		'bulletproof-security',
+		'astra-security',
+		'wp-defender',
+		'wps-limit-login',
+		'login-lockdown',
+		'wp-limit-login-attempts',
+		'rename-wp-login',
+		'duo-wordpress',
+		'wordfence-assistant',
+		'antispam-bee',
+		'zero-spam',
+		'wp-force-login',
+		'user-activity-log',
 	);
+
+	public static function init(): void {
+		add_action( 'activated_plugin', array( __CLASS__, 'forget' ) );
+		add_action( 'deleted_plugin', array( __CLASS__, 'forget' ) );
+	}
+
+	/** Turned on or deleted, by anyone: if the owner turns it off later, it is not the AI's to turn on. */
+	public static function forget( $file ): void {
+		$list = get_option( self::TURNED_OFF, array() );
+		if ( is_array( $list ) && isset( $list[ $file ] ) ) {
+			unset( $list[ $file ] );
+			update_option( self::TURNED_OFF, $list, false );
+		}
+	}
 
 	/** Whether the connection may turn plugins off on this site. */
 	public static function allowed_for_connection(): bool {
@@ -96,7 +125,9 @@ class WPZOOM_AI_Plugin_Switch {
 		 * @param string[] $folders Plugin folder names.
 		 */
 		$more = array_map( 'strtolower', array_filter( (array) apply_filters( 'wpzoom_ai_connect_plugins_kept_on', array() ), 'is_string' ) );
-		return plugin_basename( WPZOOM_AI_CONNECT_FILE ) === $file || in_array( self::folder( $file ), array_merge( self::KEPT_ON, $more ), true );
+		$folder = self::folder( $file );
+		$list   = array_merge( self::KEPT_ON, $more );
+		return plugin_basename( WPZOOM_AI_CONNECT_FILE ) === $file || in_array( $folder, $list, true ) || in_array( preg_replace( '/[-_](pro|premium)$/', '', $folder ), $list, true );
 	}
 
 	/** Names of the active plugins that need this one ("Requires Plugins" in their header). */
@@ -322,7 +353,16 @@ class WPZOOM_AI_Plugin_Switch {
 		}
 		$health = WPZOOM_AI_Updates::homepage_ok();
 		if ( 'broken' === $health['state'] ) {
-			self::set( $file, false );
+			$problem = self::set( $file, false );
+			if ( '' !== $problem ) {
+				deactivate_plugins( $file, true ); // Without its own hooks, one of which stopped it.
+				$problem = is_plugin_active( $file ) ? $problem : '';
+			}
+			if ( '' !== $problem ) {
+				/* translators: 1: plugin name, 2: what broke, 3: error message */
+				return self::fail( 'stuck', sprintf( __( '%1$s breaks the site (%2$s), and it could not be turned off again: %3$s The site owner has to deactivate it on the Plugins screen now.', 'wpzoom-ai-connect' ), $name, $health['detail'], $problem ), 500 );
+			}
+			self::remember( $file, true );
 			/* translators: 1: plugin name, 2: what broke */
 			return self::fail( 'undone', sprintf( __( '%1$s breaks the site (%2$s), so it was turned off again and the site works as before.', 'wpzoom-ai-connect' ), $name, $health['detail'] ) );
 		}
