@@ -12,6 +12,7 @@ assets/admin/build-icon.py export-ignore
 assets/admin/style-guide.html export-ignore
 bin export-ignore
 tests export-ignore
+phpcs.xml.dist export-ignore
 
 # GitHub and the WordPress.org listing assets (banners, icons) are not plugin files either; the deploy action
 # uploads .wordpress-org to the SVN assets folder on its own.
