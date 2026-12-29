@@ -251,7 +251,7 @@ class WPZOOM_AI_Updates {
 	/**
 	 * Runs one update the way Dashboard → Updates does (bulk_upgrade: an active plugin stays active, the site is in
 	 * maintenance mode for the seconds the files are swapped), then loads the homepage and puts the old version back
-	 * if the update broke the site.
+	 * if the update broke the site. A theme or plugin that is not active does not run, so the homepage is not loaded for it.
 	 *
 	 * @return array|WP_Error
 	 */
@@ -278,7 +278,8 @@ class WPZOOM_AI_Updates {
 			activate_plugin( $file, '', $network_active, true );
 		}
 
-		$health = self::homepage_ok();
+		$runs   = 'plugin' === $type ? $was_active : ( $item['active'] || ! empty( $item['parent'] ) );
+		$health = $runs ? self::homepage_ok() : array( 'state' => 'skipped', 'detail' => __( 'Not active, so it cannot change the site.', 'wpzoom-ai-connect' ) );
 		if ( 'broken' === $health['state'] ) {
 			$restored = $upgrader->restore_temp_backup( array( $backup ) );
 			'plugin' === $type ? wp_clean_plugins_cache() : wp_clean_themes_cache();
@@ -299,7 +300,9 @@ class WPZOOM_AI_Updates {
 			'to'         => $item['update']['new_version'],
 			'active'     => 'plugin' === $type ? ( $was_active ? 'still active' : 'not active' ) : ( $item['active'] ? 'active theme' : 'not the active theme' ),
 			'site_check' => $health,
-			'note'       => 'unknown' === $health['state'] ? __( 'Updated, but the homepage check could not run: ask the user to look at the site.', 'wpzoom-ai-connect' ) : __( 'Updated, and the homepage still loads.', 'wpzoom-ai-connect' ),
+			'note'       => $runs
+				? ( 'unknown' === $health['state'] ? __( 'Updated, but the homepage check could not run: ask the user to look at the site.', 'wpzoom-ai-connect' ) : __( 'Updated, and the homepage still loads.', 'wpzoom-ai-connect' ) )
+				: __( 'Updated. It is not active, so the homepage was not checked.', 'wpzoom-ai-connect' ),
 		);
 	}
 

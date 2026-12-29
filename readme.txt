@@ -4,7 +4,7 @@ Tags: ai, mcp, claude, chatgpt, connector
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.26.0
+Stable tag: 0.26.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -158,6 +158,9 @@ This plugin works with two WPZOOM services. Nothing is sent to either until you 
 8. Settings: choose which content your AI may read or edit.
 
 == Changelog ==
+
+= 0.26.1 =
+* Improved: updates of inactive themes and plugins install faster
 
 = 0.26.0 =
 * New: your AI can move, copy and remove sections, columns and widgets on Elementor pages
