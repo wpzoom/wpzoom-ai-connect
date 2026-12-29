@@ -194,6 +194,7 @@ class WPZOOM_AI_Updates {
 			'listed'          => array( 'themes' => $can_themes, 'plugins' => $can_plugins ),
 			'update_url'      => self_admin_url( 'update-core.php' ),
 			'ai_can_install'  => self::allowed_for_connection(),
+			'plugin_switch'   => WPZOOM_AI_Plugin_Switch::overview(),
 			'self_update'     => ( $self = get_option( self::SELF_OPTION ) ) && is_array( $self ) && ( time() - (int) ( $self['at'] ?? 0 ) ) < DAY_IN_SECONDS ? $self : null,
 			'note'            => ! $count
 				? __( 'Everything listed is up to date. Pass refresh: true to ask the update servers again.', 'wpzoom-ai-connect' )

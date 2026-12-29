@@ -39,6 +39,7 @@ class WPZOOM_AI_Admin {
 		add_action( 'admin_post_wpzoom_ai_css_setting', array( __CLASS__, 'handle_css_setting' ) );
 		add_action( 'admin_post_wpzoom_ai_updates_setting', array( __CLASS__, 'handle_updates_setting' ) );
 		add_action( 'admin_post_wpzoom_ai_installs_setting', array( __CLASS__, 'handle_installs_setting' ) );
+		add_action( 'admin_post_wpzoom_ai_switch_setting', array( __CLASS__, 'handle_switch_setting' ) );
 		add_action( 'admin_post_wpzoom_ai_post_types', array( __CLASS__, 'handle_post_types' ) );
 		add_action( 'admin_post_wpzoom_ai_limits', array( __CLASS__, 'handle_limits' ) );
 		add_action( 'admin_post_wpzoom_ai_protected', array( __CLASS__, 'handle_protected' ) );
@@ -283,6 +284,23 @@ class WPZOOM_AI_Admin {
 		}
 		update_option( WPZOOM_AI_Installs::OPTION, empty( $_POST['allow_installs'] ) ? '0' : '1', false );
 		wp_safe_redirect( self::tab_url( 'settings', 'wzai-installs', array( 'wzai_installs_saved' => 1 ) ) );
+		exit;
+	}
+
+	/** Lets the site owner allow or stop the connection turning plugins off (off by default). */
+	public static function handle_switch_setting(): void {
+		check_admin_referer( 'wpzoom_ai_switch_setting' );
+		if ( ! WPZOOM_AI_Access::can_see() || ! current_user_can( 'activate_plugins' ) ) {
+			wp_die( esc_html__( 'You are not allowed to change this setting.', 'wpzoom-ai-connect' ) );
+		}
+		update_option( WPZOOM_AI_Plugin_Switch::OPTION, empty( $_POST['allow_switch'] ) ? '0' : '1', false );
+		if ( ! empty( $_POST['allow_switch'] ) && ! empty( $_POST['back_to_sites'] ) ) {
+			// Turned on from the site's page on mcp.wpzoom.com: back there.
+			add_filter( 'allowed_redirect_hosts', array( __CLASS__, 'allow_connector_host' ) );
+			wp_safe_redirect( self::CONNECTOR_ORIGIN . '/sites/updates-on?what=switch&host=' . rawurlencode( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ) );
+			exit;
+		}
+		wp_safe_redirect( self::tab_url( 'settings', 'wzai-switch', array( 'wzai_switch_saved' => 1 ) ) );
 		exit;
 	}
 
@@ -992,6 +1010,11 @@ class WPZOOM_AI_Admin {
 							? esc_html__( 'Saved. Your AI may install plugins from WordPress.org on this site after you confirm.', 'wpzoom-ai-connect' )
 							: esc_html__( 'Saved. Your AI can no longer install plugins on this site.', 'wpzoom-ai-connect' ) );
 					}
+					if ( isset( $_GET['wzai_switch_saved'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+						self::notice( 'ok', WPZOOM_AI_Plugin_Switch::allowed_for_connection()
+							? esc_html__( 'Saved. Your AI may turn plugins off on this site after you confirm.', 'wpzoom-ai-connect' )
+							: esc_html__( 'Saved. Your AI can no longer turn plugins off on this site.', 'wpzoom-ai-connect' ) );
+					}
 					if ( isset( $_GET['wzai_access_saved'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 						$chosen = WPZOOM_AI_Access::chosen();
 						self::notice( 'ok', $chosen
@@ -1114,7 +1137,7 @@ class WPZOOM_AI_Admin {
 										<?php endforeach; ?>
 									</div>
 									<div class="wzai-card__actions"><a class="wzai-btn wzai-btn--secondary wzai-btn--block" href="<?php echo esc_url( $s['connect_url'] ); ?>"><?php esc_html_e( 'Connect another account', 'wpzoom-ai-connect' ); ?></a></div>
-									<div class="wzai-card__foot"><?php esc_html_e( 'Your AI acts as the connected user, limited to content, design settings and this plugin\'s abilities. It can never remove plugins or themes, manage users, change Settings or add scripts, and it installs plugins only if you allow it in Settings.', 'wpzoom-ai-connect' ); ?></div>
+									<div class="wzai-card__foot"><?php esc_html_e( 'Your AI acts as the connected user, limited to content, design settings and this plugin\'s abilities. It can never delete plugins or themes, manage users, change Settings or add scripts, and it installs plugins or turns them off only if you allow it in Settings.', 'wpzoom-ai-connect' ); ?></div>
 								<?php else : ?>
 									<p class="wzai-card__about"><?php esc_html_e( 'Sign in with your email, approve the connection on this site, and you are back here. Connecting lets the WPZOOM connector act on this site as you, limited to content, design settings and this plugin\'s abilities, until you disconnect.', 'wpzoom-ai-connect' ); ?></p>
 									<div class="wzai-card__actions">
@@ -1400,6 +1423,28 @@ class WPZOOM_AI_Admin {
 							<?php self::notice( 'ok', esc_html__( 'Your AI may already install updates on this site.', 'wpzoom-ai-connect' ) . ' <a href="' . esc_url( self::CONNECTOR_ORIGIN . '/sites' ) . '">' . esc_html__( 'Back to your sites', 'wpzoom-ai-connect' ) . '</a>' ); ?>
 						<?php endif; ?>
 						<?php
+						// The same for turning plugins off, linked from the security risks on a site's page and from the AI's answer.
+						$ask_switch = isset( $_GET['wzai_ask'] ) && 'switch' === sanitize_key( wp_unslash( $_GET['wzai_ask'] ) ) && current_user_can( 'activate_plugins' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+						?>
+						<?php if ( $ask_switch && ! WPZOOM_AI_Plugin_Switch::allowed_for_connection() ) : ?>
+							<section class="wzai-section wzai-section--first wzai-ask" id="wzai-ask-switch">
+								<div class="wzai-section__head">
+									<h2><?php esc_html_e( 'Let your AI turn plugins off on this site?', 'wpzoom-ai-connect' ); ?></h2>
+									<p><?php esc_html_e( 'You can then turn a plugin off from mcp.wpzoom.com or by asking your AI, for example one with a security hole. The homepage is checked afterwards, and a plugin the site needs is turned on again. Nothing is deleted. You can switch this off below at any time.', 'wpzoom-ai-connect' ); ?></p>
+								</div>
+								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+									<?php wp_nonce_field( 'wpzoom_ai_switch_setting' ); ?>
+									<input type="hidden" name="action" value="wpzoom_ai_switch_setting">
+									<input type="hidden" name="allow_switch" value="1">
+									<input type="hidden" name="back_to_sites" value="1">
+									<button type="submit" class="wzai-btn wzai-btn--primary"><?php esc_html_e( 'Turn on and go back', 'wpzoom-ai-connect' ); ?></button>
+									<a class="wzai-btn wzai-btn--secondary" href="<?php echo esc_url( self::tab_url( 'settings' ) ); ?>"><?php esc_html_e( 'Not now', 'wpzoom-ai-connect' ); ?></a>
+								</form>
+							</section>
+						<?php elseif ( $ask_switch ) : ?>
+							<?php self::notice( 'ok', esc_html__( 'Your AI may already turn plugins off on this site.', 'wpzoom-ai-connect' ) . ' <a href="' . esc_url( self::CONNECTOR_ORIGIN . '/sites' ) . '">' . esc_html__( 'Back to your sites', 'wpzoom-ai-connect' ) . '</a>' ); ?>
+						<?php endif; ?>
+						<?php
 						$first_taken = $ask_updates && ! WPZOOM_AI_Updates::allowed_for_connection();
 						$shop_types  = self::has_shop() ? array_values( array_filter( $post_types, static function ( $choice ) { return in_array( $choice['type'], WPZOOM_AI_Post_Types::SHOP_TYPES, true ); } ) ) : array();
 						if ( $shop_types ) {
@@ -1452,6 +1497,14 @@ class WPZOOM_AI_Admin {
 									<?php wp_nonce_field( 'wpzoom_ai_installs_setting' ); ?>
 									<input type="hidden" name="action" value="wpzoom_ai_installs_setting">
 									<label class="wzai-setting"><input type="checkbox" name="allow_installs" value="1" <?php checked( WPZOOM_AI_Installs::allowed_for_connection() ); ?> onchange="this.form.submit()"> <span><strong><?php esc_html_e( 'Let your AI install plugins', 'wpzoom-ai-connect' ); ?></strong><span class="wzai-muted"><?php esc_html_e( 'Only from WordPress.org, one at a time after you confirm. Your AI checks the homepage afterwards and deactivates a plugin that breaks it. It cannot install plugins that run code or manage files, and it never deletes anything.', 'wpzoom-ai-connect' ); ?></span></span></label>
+									<noscript><button type="submit" class="wzai-btn wzai-btn--secondary wzai-btn--sm"><?php esc_html_e( 'Save', 'wpzoom-ai-connect' ); ?></button></noscript>
+								</form>
+							<?php endif; ?>
+							<?php if ( current_user_can( 'activate_plugins' ) ) : ?>
+								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" id="wzai-switch">
+									<?php wp_nonce_field( 'wpzoom_ai_switch_setting' ); ?>
+									<input type="hidden" name="action" value="wpzoom_ai_switch_setting">
+									<label class="wzai-setting"><input type="checkbox" name="allow_switch" value="1" <?php checked( WPZOOM_AI_Plugin_Switch::allowed_for_connection() ); ?> onchange="this.form.submit()"> <span><strong><?php esc_html_e( 'Let your AI turn plugins off', 'wpzoom-ai-connect' ); ?></strong><span class="wzai-muted"><?php esc_html_e( 'One at a time after you confirm, for example a plugin with a security hole. Your AI checks the homepage afterwards and turns the plugin on again if the site needs it. The plugin keeps its files and settings. Security, login and activity log plugins stay with you.', 'wpzoom-ai-connect' ); ?></span></span></label>
 									<noscript><button type="submit" class="wzai-btn wzai-btn--secondary wzai-btn--sm"><?php esc_html_e( 'Save', 'wpzoom-ai-connect' ); ?></button></noscript>
 								</form>
 							<?php endif; ?>

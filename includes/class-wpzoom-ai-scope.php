@@ -6,9 +6,10 @@
  * the WPZOOM connector (mcp.wpzoom.com). Requests made with it get a reduced copy of that user's permissions, so
  * even an administrator's connection only works on content, media, menus, design settings and the site's abilities.
  * Whatever happens on the connector's side, through this password it cannot:
- *   - deactivate or delete plugins and themes, install themes or switch them; nor update plugins and themes, or install
- *     a plugin from WordPress.org, unless the site owner switches on "Let your AI install updates" or "Let your AI
- *     install plugins" on the AI Connect screen (both off by default, WPZOOM_AI_Updates and WPZOOM_AI_Installs);
+ *   - delete plugins and themes, install themes or switch them; nor update plugins and themes, install a plugin from
+ *     WordPress.org or turn one off, unless the site owner switches on "Let your AI install updates", "Let your AI
+ *     install plugins" or "Let your AI turn plugins off" on the AI Connect screen (all off by default, WPZOOM_AI_Updates,
+ *     WPZOOM_AI_Installs and WPZOOM_AI_Plugin_Switch);
  *   - create, edit, promote or delete users (itself included), or add and remove application passwords;
  *   - change site options (the Settings screens), languages, privacy tools or multisite settings;
  *   - edit theme or plugin files, or save unfiltered HTML and uploads (content goes through the same filters as
@@ -100,6 +101,9 @@ class WPZOOM_AI_Scope {
 
 	/** Whether the current request runs wpzoom/install-plugin and the owner allows it (WPZOOM_AI_Installs), set in pre_dispatch. */
 	private static $plugin_install = false;
+
+	/** Whether the current request runs wpzoom/switch-plugin and the owner allows it (WPZOOM_AI_Plugin_Switch), set in pre_dispatch. */
+	private static $plugin_switch = false;
 
 	/**
 	 * OPTIONS_WRITE_ABILITIES plus those the WPZOOM AI Custom Features add-on registers (filter
@@ -203,6 +207,10 @@ class WPZOOM_AI_Scope {
 		// The one-click add-on install may install and activate that one plugin (WPZOOM_AI_Addon checks which), and
 		// wpzoom/install-plugin one from WordPress.org when the owner switched that on (WPZOOM_AI_Installs).
 		if ( ( self::$addon_install || self::$plugin_install ) && ! self::is_read_request() && in_array( $cap, array( 'install_plugins', 'activate_plugins', 'activate_plugin' ), true ) ) {
+			return $caps;
+		}
+		// wpzoom/switch-plugin turns one plugin off or on, when the owner switched that on (WPZOOM_AI_Plugin_Switch).
+		if ( self::$plugin_switch && ! self::is_read_request() && in_array( $cap, array( 'activate_plugins', 'activate_plugin', 'deactivate_plugin' ), true ) ) {
 			return $caps;
 		}
 		$denied = in_array( $cap, self::DENIED_CAPS, true ) || in_array( $cap, self::DENIED_USER_CAPS, true ) || array_intersect( $caps, self::DENIED_CAPS );
@@ -340,6 +348,7 @@ class WPZOOM_AI_Scope {
 			self::$options_ability = $run && in_array( $m[1], self::options_write_abilities(), true );
 			self::$addon_install   = $run && WPZOOM_AI_Addon::ABILITY === $m[1];
 			self::$plugin_install  = $run && WPZOOM_AI_Installs::ABILITY === $m[1] && WPZOOM_AI_Installs::allowed_for_connection();
+			self::$plugin_switch   = $run && WPZOOM_AI_Plugin_Switch::ABILITY === $m[1] && WPZOOM_AI_Plugin_Switch::allowed_for_connection();
 			return $result;
 		}
 		if ( null !== WPZOOM_AI_Post_Types::mode_for_route( '/' . ltrim( $request->get_route(), '/' ) ) ) {

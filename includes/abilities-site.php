@@ -212,6 +212,30 @@ function wpzoom_ai_connect_register_site_abilities() {
 		'meta'                => $meta( false, true, true ),
 	) );
 
+	wp_register_ability( WPZOOM_AI_Plugin_Switch::ABILITY, array(
+		'label'               => __( 'Turn a plugin off or on', 'wpzoom-ai-connect' ),
+		'description'         => __( 'Turns one installed plugin off (active: false), or turns on again one that was turned off this way (active: true). The homepage is loaded afterwards, and a change that breaks the site is taken back. Nothing is deleted: the plugin keeps its files and settings. Works only when the site owner switched on "Let your AI turn plugins off" on the AI Connect screen. Security, login and activity log plugins, and plugins another one needs, stay with the owner. Name the plugin, say what stops working without it, and confirm with the user first.', 'wpzoom-ai-connect' ),
+		'category'            => 'wpzoom',
+		'input_schema'        => $input(
+			array(
+				'plugin' => $str( __( 'The plugin file from wpzoom/list-updates with include_all, e.g. "contact-form-7/wp-contact-form-7.php"; the folder name works too', 'wpzoom-ai-connect' ), array( 'maxLength' => 200 ) ),
+				'active' => array( 'type' => 'boolean', 'description' => __( 'false turns it off, true turns it on again', 'wpzoom-ai-connect' ) ),
+			),
+			array( 'plugin', 'active' )
+		),
+		'output_schema'       => $object,
+		'execute_callback'    => static function ( $in ) {
+			return WPZOOM_AI_Plugin_Switch::run( (array) $in );
+		},
+		'permission_callback' => static function () {
+			if ( WPZOOM_AI_Scope::is_connector_request() && ! WPZOOM_AI_Plugin_Switch::allowed_for_connection() ) {
+				return new WP_Error( 'wpzoom_switch_off', WPZOOM_AI_Plugin_Switch::off_message(), array( 'status' => 403 ) );
+			}
+			return current_user_can( 'activate_plugins' );
+		},
+		'meta'                => $meta( false, false, true ),
+	) );
+
 	/* ----- existing recipes ----- */
 
 	wp_register_ability( 'wpzoom/list-recipes', array(

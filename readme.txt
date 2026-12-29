@@ -4,7 +4,7 @@ Tags: ai, mcp, claude, chatgpt, connector
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.26.1
+Stable tag: 0.27.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -28,7 +28,7 @@ https://www.youtube.com/watch?v=sj3ZhG-rFlI
 
 **Made for site owners, built to be safe**
 
-New pages start as drafts, nothing is ever deleted for good, and most changes made through the WPZOOM connector can be undone for 30 days. Changes to settings and content are marked for your AI app, which decides when to ask you first. The connection is an application password you approve on your own site and can revoke any time, and the plugin limits what that connection may do even for administrators: it cannot remove plugins and themes, manage users, change the Settings screens or add scripts (see the FAQ). Installing plugins and updates is off until you switch it on.
+New pages start as drafts, nothing is ever deleted for good, and most changes made through the WPZOOM connector can be undone for 30 days. Changes to settings and content are marked for your AI app, which decides when to ask you first. The connection is an application password you approve on your own site and can revoke any time, and the plugin limits what that connection may do even for administrators: it cannot remove plugins and themes, manage users, change the Settings screens or add scripts (see the FAQ). Installing plugins and updates, and turning plugins off, is not allowed until you switch it on.
 
 **How it works**
 
@@ -56,6 +56,7 @@ Everything in the list below is code in this plugin, running on your site. Plain
 * Check the license and run theme-aware diagnostics, including outdated themes and plugins and an old PHP version.
 * List available theme and plugin updates and what blocks one (a missing license, PHP or WordPress too old). If you switch on "Let your AI install updates" on the AI Connect screen (off by default), it can also install them, one at a time after you confirm: it checks the homepage after each update and puts the previous version back if the update broke the site. WordPress itself is always updated by you.
 * Find plugins on WordPress.org. If you switch on "Let your AI install plugins" on the AI Connect screen (off by default), it can also install and activate one after you confirm, and deactivates it again if it breaks your homepage.
+* Turn a plugin off, for example one with a security hole. If you switch on "Let your AI turn plugins off" on the AI Connect screen (off by default), it does so after you confirm, checks the homepage, and turns the plugin on again if the site needs it. Nothing is deleted.
 
 **Connect your AI**
 
@@ -107,7 +108,7 @@ Yes. The plugin is free, and the free plan of the WPZOOM connector holds back no
 
 = Does the AI get full access to my site? =
 
-No. The connection is an application password named "WPZOOM AI Connect" for the WordPress user who approved it, and this plugin gives requests made with it a reduced copy of that user's permissions. Through it the AI can work on content (posts, pages, media, menus), the theme's design settings and the abilities listed on the status page. It can never delete plugins or themes, install or switch themes, create, edit or delete users, add or remove application passwords, change the Settings screens, edit theme or plugin files, save unfiltered HTML or scripts or use XML-RPC, and it reaches only WordPress core's REST API, the Abilities API and oEmbed. The one kind of code it may add is Additional CSS, under WordPress's own edit_css permission, and you can switch that off on the AI Connect screen. There (Settings tab) you can also keep the AI away from the design, menus, the site title or deleting, make posts, pages or media read-only, and protect single pages it may read but not change. It updates themes and plugins, or installs a plugin from WordPress.org, only if you switch on "Let your AI install updates" or "Let your AI install plugins" there (both off by default). New pages and posts default to drafts. The AI can move a post or page to the trash when you ask, never delete it for good, and undo brings it back. Your own sessions and your other application passwords are not affected. Disconnect any time from the AI Connect screen or under Users → Profile → Application Passwords.
+No. The connection is an application password named "WPZOOM AI Connect" for the WordPress user who approved it, and this plugin gives requests made with it a reduced copy of that user's permissions. Through it the AI can work on content (posts, pages, media, menus), the theme's design settings and the abilities listed on the status page. It can never delete plugins or themes, install or switch themes, create, edit or delete users, add or remove application passwords, change the Settings screens, edit theme or plugin files, save unfiltered HTML or scripts or use XML-RPC, and it reaches only WordPress core's REST API, the Abilities API and oEmbed. The one kind of code it may add is Additional CSS, under WordPress's own edit_css permission, and you can switch that off on the AI Connect screen. There (Settings tab) you can also keep the AI away from the design, menus, the site title or deleting, make posts, pages or media read-only, and protect single pages it may read but not change. It updates themes and plugins, or installs a plugin from WordPress.org, only if you switch on "Let your AI install updates" or "Let your AI install plugins" there, and turns a plugin off only with "Let your AI turn plugins off" (all off by default). New pages and posts default to drafts. The AI can move a post or page to the trash when you ask, never delete it for good, and undo brings it back. Your own sessions and your other application passwords are not affected. Disconnect any time from the AI Connect screen or under Users → Profile → Application Passwords.
 
 = Can the AI install, update or remove plugins and themes? =
 
@@ -116,6 +117,8 @@ It can never delete plugins or themes, install or switch themes, import demo con
 Installing plugins is off by default. If you switch on "Let your AI install plugins" on the AI Connect screen (Settings tab), the AI can install and activate plugins from WordPress.org, one at a time and after you confirm, or activate one you already have. It can't install from a link or a file, or install plugins made to run code or manage files. It loads your homepage afterwards and deactivates the plugin if it broke the site.
 
 Updates are off by default: the AI lists which updates are available and you install them in Dashboard → Updates. If you switch on "Let your AI install updates" on the AI Connect screen (Settings tab), the AI can install theme and plugin updates too, one at a time and after you confirm, through WordPress's own updater. After each update it loads your homepage, and if the update broke the site the previous version is put back automatically. It never updates WordPress itself. Switch it off again at any time.
+
+Turning plugins off is not allowed by default either. If you switch on "Let your AI turn plugins off" (Settings tab), the AI can deactivate one plugin at a time after you confirm, and activate it again later. It loads your homepage afterwards and turns the plugin on again if the site breaks without it. The plugin's files and settings stay. Security, login and activity log plugins, and plugins another plugin needs, can only be turned off by you on the Plugins screen.
 
 = Does this send my content to WPZOOM? =
 
@@ -158,6 +161,9 @@ This plugin works with two WPZOOM services. Nothing is sent to either until you 
 8. Settings: choose which content your AI may read or edit.
 
 == Changelog ==
+
+= 0.27.0 =
+* New: your AI can turn a plugin off and on again, for example one with a security hole (AI Connect > Settings, off by default)
 
 = 0.26.1 =
 * Improved: updates of inactive themes and plugins install faster

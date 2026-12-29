@@ -67,6 +67,7 @@ The plugin ships no transport, no OAuth and no tokens of its own. The connection
 - **Diagnostics**: license, HTTPS, permalinks, front page, menus, outdated themes and plugins, an old PHP version
 - **Available updates**, with what blocks one. You install them yourself, or switch on "Let your AI install updates" (off by default) and the AI installs theme and plugin updates one at a time, putting the old version back if one breaks the site
 - **Plugins from WordPress.org**: your AI finds them, and installs one after you confirm if you switch on "Let your AI install plugins" (off by default)
+- **Turning a plugin off**, for example one with a security hole, after you confirm and only if you switch on "Let your AI turn plugins off" (off by default)
 - **Cache clearing** after every change made through the WPZOOM connector (WP Rocket, LiteSpeed Cache, W3 Total Cache, WP Super Cache, SiteGround, Kinsta, WP Engine and others)
 
 Writing pages and posts, uploading images and editing menus is plain WordPress work: the WPZOOM connector does it through WordPress's own REST API, as the connected user.
